@@ -1,0 +1,26 @@
+--- a/MiscValidation.kt
++++ b/MiscValidation.kt
+@@ -89,6 +89,8 @@
+     "Any", "as", "await", "catch", "false", "is", "nil", "rethrows", "self", "Self", "super", "throw", "throws", "true", "try",
+ )
+ 
++private val swiftMetatypeKeywords = setOf("Protocol", "Type")
++
+ public val String.swiftSanitizedName: String
+     get() = this.takeIf(swiftIdentifierRegex::matches) ?: this.replace(swiftIdentifierNonCompliantRegex) { match ->
+         match.value.map {
+@@ -104,7 +106,13 @@
+     get() = swiftIdentifierRegex.matches(this)
+ 
+ public val String.swiftIdentifier: String
+-    get() = swiftSanitizedName.let { if (swiftKeywords.contains(it)) "`$it`" else it }.ifEmpty { "_" }
++    get() = swiftSanitizedName.let {
++        when {
++            swiftMetatypeKeywords.contains(it) -> "${it}_"
++            swiftKeywords.contains(it) -> "`$it`"
++            else -> it
++        }
++    }.ifEmpty { "_" }
+ 
+ public val String.isValidSwiftOperator: Boolean
+     get() = swiftOperatorRegex.matches(this)

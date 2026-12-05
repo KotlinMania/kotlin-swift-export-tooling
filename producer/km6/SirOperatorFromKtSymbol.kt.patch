@@ -1,0 +1,16 @@
+--- a/SirOperatorFromKtSymbol.kt
++++ b/SirOperatorFromKtSymbol.kt
+@@ -151,9 +151,12 @@
+                 parent = this@SirSubscriptTrampoline
+                 origin = SirOrigin.Trampoline(setterFunction)
+                 parameterName = setterFunction.parameters.last().name ?: "newValue"
++                val setterReturnDeclaration = (setterFunction.returnType as? SirNominalType)?.typeDeclaration
++                val discardPrefix =
++                    if (setterReturnDeclaration != SirSwiftModule.void && setterReturnDeclaration != SirSwiftModule.never) "_ = " else ""
+                 body = SirFunctionBody(
+                     listOf(
+-                        "_set(${parameters.joinToString { it.forward ?: error("unreachable") }}, ${setterFunction.parameters.last().forward})"
++                        "${discardPrefix}_set(${parameters.joinToString { it.forward ?: error("unreachable") }}, ${setterFunction.parameters.last().forward})"
+                     )
+                 )
+             }

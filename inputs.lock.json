@@ -1,5 +1,5 @@
 {
-  "version": "2.4.20-km.5",
+  "version": "2.4.20-km.6",
   "group": "io.github.kotlinmania",
   "artifact": "swift-export-embeddable",
   "upstream_revision": "890ac1d94fdb80eb85f0eeb5be5e4352df987b2f",
@@ -20,7 +20,7 @@
       "name": "SirAsSwiftSourcesPrinter.kt",
       "path": "native/swift/sir-printer/src/org/jetbrains/sir/printer/impl/SirAsSwiftSourcesPrinter.kt",
       "baseline_sha256": "0e51637ef237330a6d90eb3b13ae092ffd312a5869ac290d36b3690538a5c8dc",
-      "candidate_sha256": "de8fcbf3257fc252f0ae55fc0f63fcca88d5176d80dfe15c92c764377de37209",
+      "candidate_sha256": "fbef1af881747a6a11df0d682bd9ad06de2e69a7714d1856b7d3a2790c8e3679",
       "patch": "patches/SirAsSwiftSourcesPrinter.kt.patch",
       "patch_sha256": "8bb17590608674a67b7b250222db9cf9b47b9b3dc493c6cd2c25279efc0ad887",
       "kind": "printer",
@@ -106,7 +106,7 @@
       "path": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/TypeBridging.kt",
       "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/TypeBridging.kt",
       "baseline_sha256": "7ae7399f7359e7661695beec2239b21b13b277e7ebe67740fb65e2a3293246ef",
-      "candidate_sha256": "33cb5fb4e14da16b6b0748953e8fc295570539761569765c0abf6653a2ed3563",
+      "candidate_sha256": "24e5236f6577e3500a0ca7e66b02b2ddd8539864811520d9f560f86a2dcfda63",
       "patch": "patches/arrays/TypeBridging.kt.patch",
       "patch_sha256": "665388e95c42c094bf703ebc88041cd3de76a0f6a4ad4bd5cc2ca9743537f7c9",
       "kind": "array"
@@ -184,7 +184,7 @@
       "path": "native/swift/sir-printer/src/org/jetbrains/sir/printer/impl/KotlinFileGenerator.kt",
       "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-printer/src/org/jetbrains/sir/printer/impl/KotlinFileGenerator.kt",
       "baseline_sha256": "f11ac0bf2bb261a94ebf547ff95edeae3254fb85adaf72e3f1345248f2f3278d",
-      "candidate_sha256": "1c08f8e082c1146ebfe7f3248b927c35bf18b168282dd6ad3e5e1a49aa588b52",
+      "candidate_sha256": "2e59bc18ed1a9b330c1b6bd2ec5a0993ce2c061b8f38b268a97e1cf0e4a8825d",
       "patch": "producer/deprecation-bridge/KotlinFileGenerator.kt.patch",
       "patch_sha256": "526ccb7e8234050f5f405e3d8e5d3991c504a26408cf21f82fe90046f964222e",
       "kind": "km5-printer"
@@ -194,7 +194,7 @@
       "path": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol.kt",
       "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol.kt",
       "baseline_sha256": "c4120673b1720f24d81fddeb412d73e3ba70da3970d4a8d952b1a1fa3c3cf19e",
-      "candidate_sha256": "2959171f4572411f08b8a2764ef2aa91049191cea668047ba810edef561414b3",
+      "candidate_sha256": "9dc10ff7285247ae96b0a631f42bb956981a53768711e9bb0a670fe51c9f3e34",
       "patch": "producer/protocol-spi-defaults/SirProtocolFromKtSymbol.kt.patch",
       "patch_sha256": "8a3801049bfe9c93e2cfa27c67d86996e4e137da44b7a906a512dd3ed9862867",
       "kind": "km5-lightclasses"
@@ -226,6 +226,56 @@
       "baseline_sha256": "75a993c4b8e09ccf795c531cee5ff711b47e7241be03fe03dae9823e87617078",
       "candidate_sha256": "75a993c4b8e09ccf795c531cee5ff711b47e7241be03fe03dae9823e87617078",
       "kind": "km5-lightclasses"
+    },
+    {
+      "name": "SirVisibilityCheckerImpl.kt",
+      "path": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.kt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.kt",
+      "baseline_sha256": "5725440f60b25821ff4178d2a045bc5df7b8c13dc0db60172a7db903df56b72f",
+      "candidate_sha256": "3009100ec4f54bc724a79965b5b8bc5c3c042d2def05736a98fbcd041da03713",
+      "patch": "producer/km6/SirVisibilityCheckerImpl.kt.patch",
+      "patch_sha256": "9d845a9d8f03ead61acfc7a6c8e97ec91073dc7f033a46e70ee45820db033301",
+      "kind": "km6-providers"
+    },
+    {
+      "name": "TypeRenderer.kt",
+      "path": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/utils/TypeRenderer.kt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/utils/TypeRenderer.kt",
+      "baseline_sha256": "31dc646227822ee3c5837dbe8095f7987077a398e75c2efd096d61a3f7738d60",
+      "candidate_sha256": "b867c92d71e53baf7a1ae72e522345c8a708199229fc3631415f2502e1de8755",
+      "patch": "producer/km6/TypeRenderer.kt.patch",
+      "patch_sha256": "5bfafa6d096acc7074411468bb1ae75ec799489a07927549535ccd18afb6d589",
+      "kind": "km6-lightclasses"
+    },
+    {
+      "name": "SirOperatorFromKtSymbol.kt",
+      "path": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirOperatorFromKtSymbol.kt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirOperatorFromKtSymbol.kt",
+      "baseline_sha256": "7bcfe6419168f6d13068f1b03f0de071cfb9cf7ef765abac7b5da1d634653cce",
+      "candidate_sha256": "74fb746d973ecaff0db996d30dda9caf774c653d8442fa7d1f3e854edf459397",
+      "patch": "producer/km6/SirOperatorFromKtSymbol.kt.patch",
+      "patch_sha256": "19c106b499b25a7fbea89c7259c5a919122eda25c4b4394c0925cb55629edd7a",
+      "kind": "km6-lightclasses"
+    },
+    {
+      "name": "StringUtils.kt",
+      "path": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtils.kt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtils.kt",
+      "baseline_sha256": "c72516d46eea13bc1c71ae05f037d5945da329d6949635d36bd6f70e16d5b983",
+      "candidate_sha256": "24b50287e28ebd6879093ff7465b194f514d85efb032c4fee7afc8475191be2c",
+      "patch": "producer/km6/StringUtils.kt.patch",
+      "patch_sha256": "ba0bd9d3b83acd5bd03e591c4fd52d468006b0d293ce209c9995d32de9c29e46",
+      "kind": "km6-providers"
+    },
+    {
+      "name": "MiscValidation.kt",
+      "path": "native/swift/sir/src/org/jetbrains/kotlin/sir/util/MiscValidation.kt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir/src/org/jetbrains/kotlin/sir/util/MiscValidation.kt",
+      "baseline_sha256": "f0c9bd81d1bc8ef5628e0137dc8b3abb4ec66438ea5ee566927a2edc19f67be8",
+      "candidate_sha256": "4eaaea31737080cb2f7b970e6e009b46f8eaac16679302adb25472525536634f",
+      "patch": "producer/km6/MiscValidation.kt.patch",
+      "patch_sha256": "4e43f3666124a09a9930fedc81f2058c6e4c760d11808c20f82202c831da57ed",
+      "kind": "km6-sir"
     }
   ],
   "tools": [
@@ -475,6 +525,26 @@
       "classifier": "sources",
       "url": "https://repo.maven.apache.org/maven2/io/github/kotlinmania/swift-export-embeddable/2.4.20-km.4/swift-export-embeddable-2.4.20-km.4-sources.jar",
       "sha256": "71f0cf5002ce3e12cba89a07b42b18567b7b96bd005fe6debc83ff2330ff16bb"
+    },
+    {
+      "name": "swift-export-embeddable-2.4.20-km.5.jar",
+      "group": "io.github.kotlinmania",
+      "artifact": "swift-export-embeddable",
+      "version": "2.4.20-km.5",
+      "scope": "km6-parent",
+      "classifier": "",
+      "url": "https://repo.maven.apache.org/maven2/io/github/kotlinmania/swift-export-embeddable/2.4.20-km.5/swift-export-embeddable-2.4.20-km.5.jar",
+      "sha256": "09e12dc461b46ddebd0b5ff141f4d4a10a0e9e549c23d940a68700d6bf844dc2"
+    },
+    {
+      "name": "swift-export-embeddable-2.4.20-km.5-sources.jar",
+      "group": "io.github.kotlinmania",
+      "artifact": "swift-export-embeddable",
+      "version": "2.4.20-km.5",
+      "scope": "km6-parent-sources",
+      "classifier": "sources",
+      "url": "https://repo.maven.apache.org/maven2/io/github/kotlinmania/swift-export-embeddable/2.4.20-km.5/swift-export-embeddable-2.4.20-km.5-sources.jar",
+      "sha256": "fe71d7390017d5f7026d664cd1b9151d25f32ccde28690af09f8d7c7bdfdc09e"
     }
   ],
   "selected_classes": {
@@ -793,5 +863,7 @@
   "collection_repair": "producer/collections/source-lock.json",
   "collection_repair_sha256": "9ac36d237c4fecd0d5bfd24654db69c8f833a4a49e3c22659d4e4ea80a7cf8b9",
   "km5_repair": "producer/km5/source-lock.json",
-  "km5_repair_sha256": "d944dfb8d49946a9e68ce0ac6e554b97088e0c8f682ebaf3311ac9057c19b7bb"
+  "km5_repair_sha256": "d944dfb8d49946a9e68ce0ac6e554b97088e0c8f682ebaf3311ac9057c19b7bb",
+  "km6_repair": "producer/km6/source-lock.json",
+  "km6_repair_sha256": "64090c4c33e43b1de44d9cc0bc108c60b3dd162cfc709ad5d0975c3a2bd3c9c4"
 }

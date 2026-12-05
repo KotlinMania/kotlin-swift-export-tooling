@@ -37,6 +37,7 @@ internal fun runtimeClass(bytes: ByteArray): ByteArray {
                                 "WritableTypeInfo.kt", "SirExtensions.kt", "SirFunctionFromKtSymbol.kt", "SirProtocolFromKtSymbol.kt", "SirVariableFromKtSymbol.kt", "TypeTranslationUtils.kt", "AnnotationUtils.kt", "_Sequences.kt",
                                 "TypeBridging.kt", "SirAsSwiftSourcesPrinter.kt", "KotlinFileGenerator.kt", "SirEnumFromKtSymbol.kt", "SirBridgeProviderImpl.kt",
                                 "AsStringArray.kt", "AsStringArrayObjC.kt", "Types.kt", "SirCustomTypeTranslatorImpl.kt", "SirSession.kt", "SirInitFromKtSymbol.kt", "lazyWithSessions.kt",
+                                "SirVisibilityCheckerImpl.kt", "TypeRenderer.kt", "SirOperatorFromKtSymbol.kt", "StringUtils.kt", "MiscValidation.kt",
                             ))
                         }
                         override fun visitEnum(name: String?, descriptor: String?, value: String?) { error("Unexpected source debug array enum") }

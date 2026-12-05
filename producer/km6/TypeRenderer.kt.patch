@@ -1,0 +1,89 @@
+--- a/TypeRenderer.kt
++++ b/TypeRenderer.kt
+@@ -10,6 +10,7 @@
+ import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource
+ import org.jetbrains.kotlin.analysis.api.renderer.types.renderers.KaTypeParameterTypeRenderer
+ import org.jetbrains.kotlin.analysis.api.renderer.types.renderers.KaTypeProjectionRenderer
++import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol
+ import org.jetbrains.kotlin.analysis.api.types.KaStarTypeProjection
+ import org.jetbrains.kotlin.analysis.api.types.KaType
+ import org.jetbrains.kotlin.analysis.api.types.KaTypeArgumentWithVariance
+@@ -19,23 +20,37 @@
+ 
+ internal val KaTypeRendererForSource.UPPER_BOUNDS_WITH_QUALIFIED_NAMES: KaTypeRenderer
+     get() = WITH_QUALIFIED_NAMES.with {
+-        typeParameterTypeRenderer = UpperBoundTypeParameterTypeRenderer
+-        typeProjectionRenderer = UpperBoundTypeProjectionRenderer
++        val activeTypeParameters = mutableSetOf<KaTypeParameterSymbol>()
++        typeParameterTypeRenderer = UpperBoundTypeParameterTypeRenderer(activeTypeParameters)
++        typeProjectionRenderer = UpperBoundTypeProjectionRenderer(activeTypeParameters)
+     }
+ 
+-private object UpperBoundTypeParameterTypeRenderer : KaTypeParameterTypeRenderer {
++private class UpperBoundTypeParameterTypeRenderer(
++    private val activeTypeParameters: MutableSet<KaTypeParameterSymbol>,
++) : KaTypeParameterTypeRenderer {
+     override fun renderType(
+         analysisSession: KaSession,
+         type: KaTypeParameterType,
+         typeRenderer: KaTypeRenderer,
+         printer: PrettyPrinter
+     ) {
+-        val type = type.symbol.upperBounds.singleOrNull() ?: analysisSession.builtinTypes.nullableAny
+-        typeRenderer.renderType(analysisSession, type, printer)
++        val symbol = type.symbol
++        if (!activeTypeParameters.add(symbol)) {
++            typeRenderer.renderType(analysisSession, analysisSession.builtinTypes.nullableAny, printer)
++            return
++        }
++        try {
++            val resolvedType = symbol.upperBounds.singleOrNull() ?: analysisSession.builtinTypes.nullableAny
++            typeRenderer.renderType(analysisSession, resolvedType, printer)
++        } finally {
++            activeTypeParameters.remove(symbol)
++        }
+     }
+ }
+ 
+-private object UpperBoundTypeProjectionRenderer : KaTypeProjectionRenderer {
++private class UpperBoundTypeProjectionRenderer(
++    private val activeTypeParameters: MutableSet<KaTypeParameterSymbol>,
++) : KaTypeProjectionRenderer {
+     override fun renderTypeProjection(
+         analysisSession: KaSession,
+         projection: KaTypeProjection,
+@@ -45,14 +60,27 @@
+         when (projection) {
+             is KaStarTypeProjection -> printer.append('*')
+             is KaTypeArgumentWithVariance -> {
+-                var type: KaType? = projection.type
+-                while (type is KaTypeParameterType) {
+-                    type = type.symbol.upperBounds.singleOrNull()
++                val entered = ArrayList<KaTypeParameterSymbol>()
++                try {
++                    var type: KaType? = projection.type
++                    while (type is KaTypeParameterType) {
++                        val symbol = type.symbol
++                        if (!activeTypeParameters.add(symbol)) {
++                            printer.append('*')
++                            return
++                        }
++                        entered.add(symbol)
++                        type = symbol.upperBounds.singleOrNull()
++                    }
++                    if (type == null) {
++                        type = analysisSession.builtinTypes.nullableAny
++                    }
++                    typeRenderer.renderType(analysisSession, type, printer)
++                } finally {
++                    for (index in entered.lastIndex downTo 0) {
++                        activeTypeParameters.remove(entered[index])
++                    }
+                 }
+-                if (type == null) {
+-                    type = analysisSession.builtinTypes.nullableAny
+-                }
+-                typeRenderer.renderType(analysisSession, type, printer)
+             }
+         }
+     }
