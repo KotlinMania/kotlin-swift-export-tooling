@@ -260,28 +260,21 @@ final class ProducerDistribution {
         }
         check(head.equals(runs.get(1).get("head_sha")) && "main".equals(runs.get(1).get("head_branch")), "Exact-main CI required");
     }
-    void publish(Map<String, String> args) throws Exception {
-        Path distribution = path(args, "distribution"), output = path(args, "output");
-        check(c.capture(List.of("git", "status", "--porcelain")).isEmpty(), "Clean source required");
-        String head = c.capture(List.of("git", "rev-parse", "HEAD")).strip(), sourceTree = c.capture(List.of("git", "rev-parse", head + "^{tree}")).strip();
-        List<Map<String, Object>> runs = new ArrayList<>(); Map<String, String> trees = new HashMap<>();
-        for (String key : List.of("pr-ci-run", "main-ci-run")) {
-            Map<String, Object> run = m(Json.parse(c.capture(List.of("gh", "api", "repos/KotlinMania/kotlin-swift-export-tooling/actions/runs/" + required(args, key))))); runs.add(run);
-            String revision = s(run.get("head_sha")); check(revision.matches("[0-9a-fA-F]{40}"), "Invalid CI revision");
-            trees.put(revision, c.capture(List.of("git", "rev-parse", revision + "^{tree}")).strip());
+    private record UploadResult(String deploymentId, String bundleSha256, String token, Map<String, Object> signatures) {}
+
+    private static int probeHttpStatus(String url) throws IOException {
+        HttpURLConnection probe = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        probe.setConnectTimeout(30_000);
+        probe.setReadTimeout(30_000);
+        try {
+            return probe.getResponseCode();
+        } finally {
+            probe.disconnect();
         }
-        validateCi(runs, head, sourceTree, trees); validate(distribution, null);
-        Map<String, Object> actual = m(Json.read(distribution.resolve("distribution.json"))), lock = c.lock(); check(actual.equals(c.frozen()), "Release files differ from independently tested candidate");
-        String prefix = prefix(lock); HttpURLConnection probe = (HttpURLConnection) URI.create(centralBase(lock) + prefix + ".pom").toURL().openConnection();
-        probe.setConnectTimeout(30_000); probe.setReadTimeout(30_000);
-        try { int status = probe.getResponseCode(); check(status == 404, status == 200 ? "Immutable version is already published; do not overwrite" : "Publication existence check failed: HTTP " + status); } finally { probe.disconnect(); }
-        Map<String, String> environment = new HashMap<>(System.getenv());
-        if (args.containsKey("existing-secrets-dir")) {
-            Path secrets = path(args, "existing-secrets-dir"); Element credentials = document(secrets.resolve("creds.xml")).getDocumentElement();
-            environment.put("MAVEN_CENTRAL_USERNAME", text(credentials, "username").strip()); environment.put("MAVEN_CENTRAL_PASSWORD", text(credentials, "password").strip());
-            environment.put("SIGNING_KEY", Files.readString(secrets.resolve("private.maven.asc"))); environment.put("SIGNING_KEY_PASSWORD", Files.readString(secrets.resolve("passphrase.txt")).replaceAll("[\\r\\n]+$", ""));
-        }
-        for (String key : List.of("MAVEN_CENTRAL_USERNAME", "MAVEN_CENTRAL_PASSWORD", "SIGNING_KEY", "SIGNING_KEY_PASSWORD")) check(environment.containsKey(key) && !environment.get(key).isEmpty(), "Existing credential missing: " + key);
+    }
+
+    private UploadResult signAndUploadBundle(
+            Path distribution, Path output, Map<String, Object> lock, Map<String, Object> actual, Map<String, String> environment) throws Exception {
         check(!Files.exists(output), "New publication output directory required"); Files.createDirectories(output);
         String gradleCmd = Files.isExecutable(c.p("gradlew")) ? c.p("gradlew").toString() : "gradle";
         c.run(List.of(gradleCmd, "signRelease", "--no-daemon", "--max-workers=2", "--no-configuration-cache", "--console=plain", "-PdistributionDirectory=" + distribution), output.resolve("signing.log"), c.repo, environment);
@@ -291,6 +284,7 @@ final class ProducerDistribution {
             Path source = safe(distribution, name + suffix); check(Files.isRegularFile(source) && Files.size(source) > 0, "Missing artifact or signature"); Files.copy(source, layout.resolve(source.getFileName()));
         }
         for (Path file : files(layout)) for (String algorithm : List.of("md5", "sha1", "sha256", "sha512")) write(file.resolveSibling(file.getFileName() + "." + algorithm), digest(algorithm, Files.readAllBytes(file)));
+        String prefix = prefix(lock);
         Path bundle = output.resolve(prefix + "-bundle.zip");
         try (ZipOutputStream archive = new ZipOutputStream(Files.newOutputStream(bundle))) {
             for (Path file : files(staging)) { archive.putNextEntry(new ZipEntry(staging.relativize(file).toString().replace('\\', '/'))); Files.copy(file, archive); archive.closeEntry(); }
@@ -307,7 +301,133 @@ final class ProducerDistribution {
             check(request.getResponseCode() >= 200 && request.getResponseCode() < 300, "Central upload failed: HTTP " + request.getResponseCode());
             try (InputStream response = request.getInputStream()) { deployment = new String(response.readAllBytes(), StandardCharsets.UTF_8).strip(); }
         } finally { request.disconnect(); }
-        writeJson(output.resolve("upload.json"), obj("deployment_id", deployment, "source_head", head, "required_ci", runs.stream().map(row -> row.get("html_url")).toList(), "files", actual.get("files"), "signatures", verified, "bundle_sha256", sha(bundle), "status", "uploaded_not_yet_independently_verified"));
-        System.out.println("Central upload accepted; deployment " + deployment + ". Verify status and independently retrieve artifacts before adoption.");
+        return new UploadResult(deployment, sha(bundle), token, verified);
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while polling Maven Central publication status", exception);
+        }
+    }
+
+    private static void pollCentralStatus(String deploymentId, String token) throws Exception {
+        String statusUrl = "https://central.sonatype.com/api/v1/publisher/status?id=" + URLEncoder.encode(deploymentId, StandardCharsets.UTF_8);
+        int maxAttempts = 180;
+        int consecutiveTransientErrors = 0;
+        String lastState = "";
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            HttpURLConnection req = (HttpURLConnection) URI.create(statusUrl).toURL().openConnection();
+            req.setConnectTimeout(30_000);
+            req.setReadTimeout(60_000);
+            req.setDoOutput(true);
+            req.setRequestMethod("POST");
+            req.setRequestProperty("Authorization", "Bearer " + token);
+            req.setFixedLengthStreamingMode(0);
+            int code;
+            String body;
+            try {
+                try (var out = req.getOutputStream()) { out.flush(); }
+                code = req.getResponseCode();
+                if (code == 429 || (code >= 500 && code <= 599)) {
+                    consecutiveTransientErrors++;
+                    check(consecutiveTransientErrors < 12, "Central status check failed repeatedly with HTTP " + code);
+                    sleepQuietly(10_000);
+                    continue;
+                }
+                check(code >= 200 && code < 300, "Central status check failed: HTTP " + code);
+                try (InputStream response = req.getInputStream()) { body = new String(response.readAllBytes(), StandardCharsets.UTF_8); }
+            } catch (IOException exception) {
+                consecutiveTransientErrors++;
+                check(consecutiveTransientErrors < 12 && attempt + 1 < maxAttempts, "Central status check failed: " + exception.getMessage());
+                sleepQuietly(10_000);
+                continue;
+            } finally {
+                req.disconnect();
+            }
+            consecutiveTransientErrors = 0;
+            Map<String, Object> parsed = m(Json.parse(body));
+            String state = s(parsed.get("deploymentState"));
+            if (!state.equals(lastState)) {
+                System.out.println("Central deployment " + deploymentId + " state: " + state);
+                lastState = state;
+            }
+            if ("PUBLISHED".equals(state)) {
+                return;
+            }
+            check(!"FAILED".equals(state), "Central deployment failed: " + body);
+            sleepQuietly(10_000);
+        }
+        throw new IllegalStateException("Central deployment timed out in state: " + lastState);
+    }
+
+    private static void waitForCentralPublication(String pomUrl) throws IOException {
+        for (int attempt = 0; attempt < 90; attempt++) {
+            try {
+                if (probeHttpStatus(pomUrl) == 200) {
+                    System.out.println("Verified published POM availability at " + pomUrl);
+                    return;
+                }
+            } catch (IOException ignored) {
+                // Retry mirror propagation check until timeout
+            }
+            sleepQuietly(15_000);
+        }
+        throw new IllegalStateException("Timed out waiting for Maven Central propagation at " + pomUrl);
+    }
+
+    void publishFromCi(Map<String, String> args) throws Exception {
+        check("true".equalsIgnoreCase(System.getenv("GITHUB_ACTIONS")), "publish-ci may only run in GitHub Actions");
+        Path distribution = path(args, "distribution"), output = path(args, "output");
+        check(c.capture(List.of("git", "status", "--porcelain")).isEmpty(), "Clean source required");
+        String head = c.capture(List.of("git", "rev-parse", "HEAD")).strip();
+        validate(distribution, null);
+        Map<String, Object> actual = m(Json.read(distribution.resolve("distribution.json"))), lock = c.lock();
+        check(actual.equals(c.frozen()), "Release files differ from independently tested candidate");
+        String pomUrl = centralBase(lock) + prefix(lock) + ".pom";
+        int probeStatus = probeHttpStatus(pomUrl);
+        if (probeStatus == 200) {
+            System.out.println("Immutable version is already published on Maven Central; skipping upload");
+            return;
+        }
+        check(probeStatus == 404, "Publication existence check failed: HTTP " + probeStatus);
+        Map<String, String> environment = new HashMap<>(System.getenv());
+        for (String key : List.of("MAVEN_CENTRAL_USERNAME", "MAVEN_CENTRAL_PASSWORD", "SIGNING_KEY", "SIGNING_KEY_PASSWORD")) {
+            check(environment.containsKey(key) && !environment.get(key).isEmpty(), "Existing credential missing: " + key);
+        }
+        UploadResult upload = signAndUploadBundle(distribution, output, lock, actual, environment);
+        pollCentralStatus(upload.deploymentId(), upload.token());
+        waitForCentralPublication(pomUrl);
+        writeJson(output.resolve("upload.json"), obj("deployment_id", upload.deploymentId(), "source_head", head, "files", actual.get("files"), "signatures", upload.signatures(), "bundle_sha256", upload.bundleSha256(), "status", "published_via_ci"));
+        System.out.println("Central publication completed for deployment " + upload.deploymentId());
+    }
+
+    void publish(Map<String, String> args) throws Exception {
+        Path distribution = path(args, "distribution"), output = path(args, "output");
+        check(c.capture(List.of("git", "status", "--porcelain")).isEmpty(), "Clean source required");
+        String head = c.capture(List.of("git", "rev-parse", "HEAD")).strip(), sourceTree = c.capture(List.of("git", "rev-parse", head + "^{tree}")).strip();
+        List<Map<String, Object>> runs = new ArrayList<>(); Map<String, String> trees = new HashMap<>();
+        for (String key : List.of("pr-ci-run", "main-ci-run")) {
+            Map<String, Object> run = m(Json.parse(c.capture(List.of("gh", "api", "repos/KotlinMania/kotlin-swift-export-tooling/actions/runs/" + required(args, key))))); runs.add(run);
+            String revision = s(run.get("head_sha")); check(revision.matches("[0-9a-fA-F]{40}"), "Invalid CI revision");
+            trees.put(revision, c.capture(List.of("git", "rev-parse", revision + "^{tree}")).strip());
+        }
+        validateCi(runs, head, sourceTree, trees); validate(distribution, null);
+        Map<String, Object> actual = m(Json.read(distribution.resolve("distribution.json"))), lock = c.lock(); check(actual.equals(c.frozen()), "Release files differ from independently tested candidate");
+        String pomUrl = centralBase(lock) + prefix(lock) + ".pom";
+        int status = probeHttpStatus(pomUrl);
+        check(status == 404, status == 200 ? "Immutable version is already published; do not overwrite" : "Publication existence check failed: HTTP " + status);
+        Map<String, String> environment = new HashMap<>(System.getenv());
+        if (args.containsKey("existing-secrets-dir")) {
+            Path secrets = path(args, "existing-secrets-dir"); Element credentials = document(secrets.resolve("creds.xml")).getDocumentElement();
+            environment.put("MAVEN_CENTRAL_USERNAME", text(credentials, "username").strip()); environment.put("MAVEN_CENTRAL_PASSWORD", text(credentials, "password").strip());
+            environment.put("SIGNING_KEY", Files.readString(secrets.resolve("private.maven.asc"))); environment.put("SIGNING_KEY_PASSWORD", Files.readString(secrets.resolve("passphrase.txt")).replaceAll("[\\r\\n]+$", ""));
+        }
+        for (String key : List.of("MAVEN_CENTRAL_USERNAME", "MAVEN_CENTRAL_PASSWORD", "SIGNING_KEY", "SIGNING_KEY_PASSWORD")) check(environment.containsKey(key) && !environment.get(key).isEmpty(), "Existing credential missing: " + key);
+        UploadResult upload = signAndUploadBundle(distribution, output, lock, actual, environment);
+        writeJson(output.resolve("upload.json"), obj("deployment_id", upload.deploymentId(), "source_head", head, "required_ci", runs.stream().map(row -> row.get("html_url")).toList(), "files", actual.get("files"), "signatures", upload.signatures(), "bundle_sha256", upload.bundleSha256(), "status", "uploaded_not_yet_independently_verified"));
+        System.out.println("Central upload accepted; deployment " + upload.deploymentId() + ". Verify status and independently retrieve artifacts before adoption.");
     }
 }

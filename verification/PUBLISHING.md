@@ -8,36 +8,21 @@
    new final-revision check.
 3. Use the matching verified `distribution-a` from CI or reproduce it locally.
    `verification/release-artifacts.json` must match every byte.
-4. Publish with existing authentication and an existing signing key only:
+4. Production releases publish **only through CI and tag creation** (`release: [released]` in `.github/workflows/publish.yml`), using GitHub Actions repository secrets installed by:
 
    ```sh
-   tools/producer publish --distribution build/distribution-a \
-     --output build/publication --pr-ci-run PR_RUN_ID --main-ci-run MAIN_RUN_ID
+   python3 /Volumes/stuff/Projects/kotlinmania/tools/scaffold/maintenance/setup_publish_secrets.py KotlinMania/kotlin-swift-export-tooling
    ```
 
-   Required environment names are `MAVEN_CENTRAL_USERNAME`,
-   `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY`, `SIGNING_KEY_PASSWORD` and optionally
-   `SIGNING_KEY_ID`. Alternatively `--existing-secrets-dir` reads the existing
-   local `creds.xml`, `private.maven.asc` and `passphrase.txt` directly into memory.
-   This does not create credentials, import a keyring or configure GitHub secrets.
-   Do not print these values, put them in command arguments, commit them, or
-   upload them as workflow artifacts. Signing uses Gradle's in-memory signing API.
-5. Preserve the returned Central deployment ID and poll its Publisher status
-   using the existing authentication. An upload is not a publication.
-6. After Central reports publication, independently retrieve:
+   Create the matching `v<version>` GitHub release on verified `main`: `publish.yml` reproduces the release twice, runs all producer checks, invokes `tools/producer publish-ci` (signing via in-memory PGP, uploading to Sonatype Central Portal, polling until `PUBLISHED`, and waiting for Maven Central availability), and then runs `tools/producer verify-published` to cryptographically verify the independently retrieved Central artifacts and detached `.asc` signatures.
+5. After `publish.yml` succeeds, verify independently from Maven Central:
 
    ```sh
    tools/producer verify-published --output build/central-retrieval
    ```
 
-   Verify each detached signature against the existing trusted signing public
-   key as well as the recorded checksums. Retain the public key fingerprint and
-   verification result. The retrieval script checks contents/checksums and
-   preserves signatures; signature presence alone is not cryptographic proof.
-7. Create the matching `v<version>` GitHub release using the version in `inputs.lock.json` at the verified main revision.
-   `publish.yml` independently verifies the already published immutable files; it
-   deliberately does not create or configure persistent access credentials.
-8. Hand the immutable Maven coordinate, six checksums, helper invocation, SDK
+   Verify each detached signature against the existing trusted signing public key as well as the recorded checksums. Retain the public key fingerprint and verification result. The retrieval script checks contents/checksums and preserves signatures; signature presence alone is not cryptographic proof.
+6. Hand the immutable Maven coordinate, six checksums, helper invocation, SDK
    audit and exact CI/retrieval receipts to the existing consumer owners. The
    ByteArray update requires Byteorder's three unchanged real Swift cases with
    the published bytes, followed by that repository's final release gates. The
