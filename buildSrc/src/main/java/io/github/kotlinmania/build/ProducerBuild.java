@@ -92,7 +92,8 @@ final class ProducerBuild {
     }
     void build(Path output, Path cache, Map<String, Object> seeds) throws Exception {
         Map<String, Object> lock = c.lock();
-        if (lock.containsKey("km5_repair")) km5(output, cache, seeds, lock);
+        if (lock.containsKey("km6_repair")) km6(output, cache, seeds, lock);
+        else if (lock.containsKey("km5_repair")) km5(output, cache, seeds, lock);
         else if (lock.containsKey("collection_repair")) collections(output, cache, seeds, lock);
         else if (lock.containsKey("bytearray_repair")) bytearrays(output, cache, seeds, lock);
         else if (lock.containsKey("array_repair")) arrays(output, cache, seeds, lock);
@@ -423,6 +424,276 @@ final class ProducerBuild {
         check(rebuilt.keySet().containsAll(original.keySet()), "Parent archive entry removed");
         Set<String> added = difference(rebuilt.keySet(), original.keySet());
         check(added.equals(union(addedSet, Set.of("META-INF/kotlinmania/km5-source-lock.json"))), "Unexpected release additions: " + added);
+        List<String> changed = changed(original, rebuilt);
+        check(new TreeSet<>(changed).equals(union(new TreeSet<>(existingSelected), Set.of("META-INF/kotlinmania/inputs.lock.json"))), "Unexpected release delta: " + changed);
+        closure(output, result, worker, new ArrayList<>(classModules.keySet()));
+
+        Path sourceDirectory = output.resolve("candidate/sources"); Files.createDirectories(sourceDirectory);
+        for (Map<String, Object> row : rows(lock.get("sources"))) {
+            String name = s(row.get("name"));
+            byte[] data;
+            if (updatedSources.containsKey(name)) data = updatedSources.get(name);
+            else data = entry(parentSources, s(row.get("path")));
+            check(digest(data).equals(row.get("candidate_sha256")), "Complete release source mismatch: " + name);
+            write(safe(sourceDirectory, name), data);
+        }
+        writeJson(output.resolve("build-result.json"), obj("artifact", result.getFileName().toString(), "sha256", sha(result), "changed_entries", changed,
+                "added_entries", new ArrayList<>(added), "removed_file_entries", List.of(), "base_component_sha256", repair.get("base_component_sha256"),
+                "class_deltas", selectedHashes, "all_non_debug_class_attributes_match_reviewed_candidate", true,
+                "reference_closure_sha256", sha(output.resolve("reference-closure.json")), "native_header_sha256", m(lock.get("native_header")).get("candidate_sha256")));
+        System.out.println(result + " " + sha(result));
+    }
+
+    private void km6(Path output, Path cache, Map<String, Object> seeds, Map<String, Object> lock) throws Exception {
+        Path repairPath = c.p(s(lock.get("km6_repair")));
+        check(sha(repairPath).equals(lock.get("km6_repair_sha256")), "km6 source lock mismatch");
+        Map<String, Object> repair = m(Json.read(repairPath));
+
+        check(!Files.exists(output), "Build output must be new");
+        Files.createDirectories(output); Files.createDirectories(cache); Files.createDirectory(output.resolve("tmp"));
+        licenses(lock);
+        Map<String, Path> tools = tools(lock, cache, seeds);
+        Path parent = tools.get(s(repair.get("base_component"))), parentSources = tools.get(s(repair.get("parent_sources")));
+        check(parent != null && sha(parent).equals(repair.get("base_component_sha256")), "Published km6 parent mismatch");
+        check(parentSources != null && sha(parentSources).equals(repair.get("parent_sources_sha256")), "Published km6 parent sources mismatch");
+        List<Path> worker = worker(lock, tools, parent), bootstrap = bootstrap(lock, tools, worker, true);
+        check(worker.size() == 16, "Worker closure changed");
+        String cp = classpath(worker), auditCp = auditor(output, cp);
+
+        Path auditRoot = output.resolve("km6"); Files.createDirectories(auditRoot);
+        Map<String, byte[]> updatedSources = new LinkedHashMap<>();
+
+        // 1. sir-providers (recursive generic upper-bound rejection + C macro identifier escaping + OptionalChar non-null .code)
+        List<String> providerOrder = List.of(
+                "SirVisibilityCheckerImpl.kt", "StringUtils.kt", "SirSession.kt",
+                "TypeBridging.kt", "Types.kt", "SirCustomTypeTranslatorImpl.kt",
+                "AsStringArray.kt", "AsStringArrayObjC.kt", "SirBridgeProviderImpl.kt");
+        Map<String, Object> providerRows = m(repair.get("providers_sources"));
+        check(providerRows.keySet().equals(Set.copyOf(providerOrder)), "km6 providers source inventory changed");
+        Map<String, byte[]> providerOrigBytes = new LinkedHashMap<>();
+        for (String name : providerOrder) {
+            Map<String, Object> row = m(providerRows.get(name));
+            byte[] origBytes = row.containsKey("archive_entry")
+                    ? entry(parentSources, s(row.get("archive_entry")))
+                    : Files.readAllBytes(c.fetch(row, cache, seeds));
+            check(digest(origBytes).equals(row.get("sha256")), "Provider source differs: " + name);
+            if (row.containsKey("patch")) {
+                check(sha(c.p(s(row.get("patch")))).equals(row.get("patch_sha256")), "Patch mismatch: " + name);
+            }
+            providerOrigBytes.put(name, origBytes);
+        }
+        for (String variant : List.of("baseline", "candidate")) {
+            Path srcDir = auditRoot.resolve("providers/" + variant + "/sources"), inDir = auditRoot.resolve("providers/" + variant + "/inputs");
+            Files.createDirectories(srcDir); Files.createDirectories(inDir);
+            for (String name : providerOrder) {
+                Path target = safe(srcDir, name);
+                write(target, providerOrigBytes.get(name));
+                Map<String, Object> row = m(providerRows.get(name));
+                if (variant.equals("candidate") && row.containsKey("patch")) {
+                    patch(target, c.p(s(row.get("patch"))), auditRoot.resolve("providers-" + name + ".patch.log"));
+                    check(sha(target).equals(row.get("candidate_source_sha256")), "Candidate source differs: " + name);
+                    updatedSources.put(name, Files.readAllBytes(target));
+                }
+            }
+            List<Path> inputs = new ArrayList<>();
+            for (String name : providerOrder) {
+                Path target = safe(inDir, name);
+                write(target, normalizeSource(Files.readString(srcDir.resolve(name))));
+                if (variant.equals("candidate") && m(providerRows.get(name)).containsKey("candidate_normalized_sha256")) {
+                    check(sha(target).equals(m(providerRows.get(name)).get("candidate_normalized_sha256")), "Normalized source differs: " + name);
+                }
+                inputs.add(target);
+            }
+            Path cls = auditRoot.resolve("providers/" + variant + "/classes"), canon = auditRoot.resolve("providers/" + variant + "/canonical");
+            Files.createDirectories(cls); Files.createDirectories(canon);
+            c.run(compiler(bootstrap, cp, parent, output.resolve("tmp"), "org.jetbrains.kotlin:sir-providers", inputs, cls, false), auditRoot.resolve("providers/" + variant + "/compile.log"));
+            canonical(auditCp, cls, canon, classInventory(cls), auditRoot.resolve("providers/" + variant + "/attributes.log"));
+        }
+        List<String> providerBaseEntries = classInventory(auditRoot.resolve("providers/baseline/classes"));
+        check(classInventory(auditRoot.resolve("providers/candidate/classes")).equals(providerBaseEntries), "Provider class inventory changed");
+        List<String> expectedProviderDelta = List.of(
+                "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/Bridge$OptionalChar$inKotlinSources$1.class",
+                "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtilsKt.class",
+                "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.class",
+                "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImplKt.class");
+        check(differences(providerBaseEntries, auditRoot.resolve("providers/baseline/canonical"), auditRoot.resolve("providers/candidate/canonical"))
+                .equals(expectedProviderDelta), "Unexpected provider class delta");
+
+        // 2. sir-light-classes (cycle-guarded UpperBound type renderers + subscript setter return-value discard + SAM converter availability)
+        List<String> lightclassesOrder = List.of("TypeRenderer.kt", "SirOperatorFromKtSymbol.kt", "SirProtocolFromKtSymbol.kt");
+        Map<String, Object> lcRows = m(repair.get("lightclasses_sources"));
+        check(lcRows.keySet().equals(Set.copyOf(lightclassesOrder)), "km6 lightclasses source inventory changed");
+        Map<String, byte[]> lcOrigBytes = new LinkedHashMap<>();
+        for (String name : lightclassesOrder) {
+            Map<String, Object> row = m(lcRows.get(name));
+            byte[] origBytes = row.containsKey("archive_entry")
+                    ? entry(parentSources, s(row.get("archive_entry")))
+                    : Files.readAllBytes(c.fetch(row, cache, seeds));
+            check(digest(origBytes).equals(row.get("sha256")), "Lightclasses source differs: " + name);
+            Path patchFile = c.p(s(row.get("patch")));
+            check(sha(patchFile).equals(row.get("patch_sha256")), "Lightclasses patch differs: " + name);
+            lcOrigBytes.put(name, origBytes);
+        }
+        for (String variant : List.of("baseline", "candidate")) {
+            Path srcDir = auditRoot.resolve("lightclasses/" + variant + "/sources"), inDir = auditRoot.resolve("lightclasses/" + variant + "/inputs");
+            Files.createDirectories(srcDir); Files.createDirectories(inDir);
+            List<Path> inputs = new ArrayList<>();
+            for (String name : lightclassesOrder) {
+                Map<String, Object> row = m(lcRows.get(name));
+                Path src = srcDir.resolve(name), in = inDir.resolve(name);
+                write(src, lcOrigBytes.get(name));
+                if (variant.equals("candidate")) {
+                    patch(src, c.p(s(row.get("patch"))), auditRoot.resolve("lightclasses-" + name + ".patch.log"));
+                    check(sha(src).equals(row.get("candidate_source_sha256")), "Lightclasses candidate source differs: " + name);
+                    updatedSources.put(name, Files.readAllBytes(src));
+                }
+                write(in, normalizeSource(Files.readString(src)));
+                if (variant.equals("candidate")) check(sha(in).equals(row.get("candidate_normalized_sha256")), "Lightclasses normalized source differs: " + name);
+                inputs.add(in);
+            }
+            Path cls = auditRoot.resolve("lightclasses/" + variant + "/classes"), canon = auditRoot.resolve("lightclasses/" + variant + "/canonical");
+            Files.createDirectories(cls); Files.createDirectories(canon);
+            c.run(compiler(bootstrap, cp, parent, output.resolve("tmp"), "org.jetbrains.kotlin:sir-light-classes", inputs, cls, true), auditRoot.resolve("lightclasses/" + variant + "/compile.log"));
+            canonical(auditCp, cls, canon, classInventory(cls), auditRoot.resolve("lightclasses/" + variant + "/attributes.log"));
+        }
+        List<String> lcBaseEntries = classInventory(auditRoot.resolve("lightclasses/baseline/classes"));
+        check(classInventory(auditRoot.resolve("lightclasses/candidate/classes")).equals(lcBaseEntries), "Lightclasses class inventory changed");
+        List<String> expectedLcDelta = List.of(
+                "org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol$special$$inlined$lazyWithSessions$5.class",
+                "org/jetbrains/sir/lightclasses/nodes/SirSubscriptTrampoline.class",
+                "org/jetbrains/sir/lightclasses/utils/TypeRendererKt.class",
+                "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeParameterTypeRenderer.class",
+                "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeProjectionRenderer.class");
+        check(differences(lcBaseEntries, auditRoot.resolve("lightclasses/baseline/canonical"), auditRoot.resolve("lightclasses/candidate/canonical"))
+                .equals(expectedLcDelta), "Unexpected lightclasses class delta");
+
+        // 3. sir (Swift keyword escaping for Type/Protocol)
+        Map<String, Object> sirRows = m(repair.get("sir_sources"));
+        check(sirRows.keySet().equals(Set.of("MiscValidation.kt")), "km6 sir source inventory changed");
+        Map<String, Object> mvRow = m(sirRows.get("MiscValidation.kt"));
+        Path mvOrig = c.fetch(mvRow, cache, seeds);
+        check(sha(mvOrig).equals(mvRow.get("sha256")), "Sir source differs: MiscValidation.kt");
+        check(sha(c.p(s(mvRow.get("patch")))).equals(mvRow.get("patch_sha256")), "Sir patch differs: MiscValidation.kt");
+        for (String variant : List.of("baseline", "candidate")) {
+            Path src = auditRoot.resolve("sir/" + variant + "/sources/MiscValidation.kt");
+            Path in = auditRoot.resolve("sir/" + variant + "/inputs/MiscValidation.kt");
+            write(src, Files.readAllBytes(mvOrig));
+            if (variant.equals("candidate")) {
+                patch(src, c.p(s(mvRow.get("patch"))), auditRoot.resolve("sir-MiscValidation.kt.patch.log"));
+                check(sha(src).equals(mvRow.get("candidate_source_sha256")), "Sir candidate source differs: MiscValidation.kt");
+                updatedSources.put("MiscValidation.kt", Files.readAllBytes(src));
+            }
+            write(in, normalizeSource(Files.readString(src)));
+            check(sha(in).equals(variant.equals("candidate") ? mvRow.get("candidate_normalized_sha256") : mvRow.get("sha256")) || variant.equals("baseline"), "Sir normalized source differs");
+            if (variant.equals("candidate")) check(sha(in).equals(mvRow.get("candidate_normalized_sha256")), "Sir normalized source differs");
+            Path cls = auditRoot.resolve("sir/" + variant + "/classes"), canon = auditRoot.resolve("sir/" + variant + "/canonical");
+            Files.createDirectories(cls); Files.createDirectories(canon);
+            c.run(compiler(bootstrap, cp, parent, output.resolve("tmp"), "org.jetbrains.kotlin:sir", List.of(in), cls, false), auditRoot.resolve("sir/" + variant + "/compile.log"));
+            canonical(auditCp, cls, canon, classInventory(cls), auditRoot.resolve("sir/" + variant + "/attributes.log"));
+        }
+        List<String> sirBaseEntries = classInventory(auditRoot.resolve("sir/baseline/classes"));
+        check(classInventory(auditRoot.resolve("sir/candidate/classes")).equals(sirBaseEntries), "Sir class inventory changed");
+        check(differences(sirBaseEntries, auditRoot.resolve("sir/baseline/canonical"), auditRoot.resolve("sir/candidate/canonical"))
+                .equals(List.of("org/jetbrains/kotlin/sir/util/MiscValidationKt.class")), "Unexpected sir class delta");
+
+        // 4. sir-printer (UTF16.CodeUnit vs UInt16 overload disambiguation)
+        Map<String, Object> printerRows = m(repair.get("printer_sources"));
+        check(printerRows.keySet().equals(Set.of("SirAsSwiftSourcesPrinter.kt")), "km6 printer source inventory changed");
+        Map<String, Object> prRow = m(printerRows.get("SirAsSwiftSourcesPrinter.kt"));
+        byte[] prOrigBytes = entry(parentSources, s(prRow.get("archive_entry")));
+        check(digest(prOrigBytes).equals(prRow.get("sha256")), "Printer source differs: SirAsSwiftSourcesPrinter.kt");
+        check(sha(c.p(s(prRow.get("patch")))).equals(prRow.get("patch_sha256")), "Printer patch differs: SirAsSwiftSourcesPrinter.kt");
+        for (String variant : List.of("baseline", "candidate")) {
+            Path src = auditRoot.resolve("printer/" + variant + "/sources/SirAsSwiftSourcesPrinter.kt");
+            Path in = auditRoot.resolve("printer/" + variant + "/inputs/SirAsSwiftSourcesPrinter.kt");
+            write(src, prOrigBytes);
+            if (variant.equals("candidate")) {
+                patch(src, c.p(s(prRow.get("patch"))), auditRoot.resolve("printer-SirAsSwiftSourcesPrinter.kt.patch.log"));
+                check(sha(src).equals(prRow.get("candidate_source_sha256")), "Printer candidate source differs: SirAsSwiftSourcesPrinter.kt");
+                updatedSources.put("SirAsSwiftSourcesPrinter.kt", Files.readAllBytes(src));
+            }
+            write(in, normalizeSource(Files.readString(src)));
+            if (variant.equals("candidate")) check(sha(in).equals(prRow.get("candidate_normalized_sha256")), "Printer normalized source differs");
+            Path cls = auditRoot.resolve("printer/" + variant + "/classes"), canon = auditRoot.resolve("printer/" + variant + "/canonical");
+            Files.createDirectories(cls); Files.createDirectories(canon);
+            List<String> prCmd = compiler(worker, cp, parent, output.resolve("tmp"), "org.jetbrains.kotlin_sir-printer", List.of(in), cls, false);
+            prCmd.remove("-opt-in=org.jetbrains.kotlin.analysis.api.KaContextParameterApi");
+            c.run(prCmd, auditRoot.resolve("printer/" + variant + "/compile.log"));
+            canonical(auditCp, cls, canon, classInventory(cls), auditRoot.resolve("printer/" + variant + "/attributes.log"));
+        }
+        List<String> prBaseEntries = classInventory(auditRoot.resolve("printer/baseline/classes"));
+        check(classInventory(auditRoot.resolve("printer/candidate/classes")).equals(prBaseEntries), "Printer class inventory changed");
+        check(differences(prBaseEntries, auditRoot.resolve("printer/baseline/canonical"), auditRoot.resolve("printer/candidate/canonical"))
+                .equals(List.of("org/jetbrains/sir/printer/impl/SirAsSwiftSourcesPrinter.class")), "Unexpected printer class delta");
+
+        // 4b. sir-printer KotlinBridgePrinter (suppress REDUNDANT_CALL_OF_CONVERSION_METHOD)
+        Map<String, Object> kpRows = m(repair.get("kotlin_printer_sources"));
+        check(kpRows.keySet().equals(Set.of("KotlinFileGenerator.kt")), "km6 kotlin_printer source inventory changed");
+        Map<String, Object> kpRow = m(kpRows.get("KotlinFileGenerator.kt"));
+        byte[] kpOrigBytes = entry(parentSources, s(kpRow.get("archive_entry")));
+        check(digest(kpOrigBytes).equals(kpRow.get("sha256")), "Kotlin printer source differs: KotlinFileGenerator.kt");
+        check(sha(c.p(s(kpRow.get("patch")))).equals(kpRow.get("patch_sha256")), "Kotlin printer patch differs: KotlinFileGenerator.kt");
+        for (String variant : List.of("baseline", "candidate")) {
+            Path src = auditRoot.resolve("kotlin_printer/" + variant + "/sources/KotlinFileGenerator.kt");
+            Path in = auditRoot.resolve("kotlin_printer/" + variant + "/inputs/KotlinFileGenerator.kt");
+            write(src, kpOrigBytes);
+            if (variant.equals("candidate")) {
+                patch(src, c.p(s(kpRow.get("patch"))), auditRoot.resolve("kotlin_printer-KotlinFileGenerator.kt.patch.log"));
+                check(sha(src).equals(kpRow.get("candidate_source_sha256")), "Kotlin printer candidate source differs: KotlinFileGenerator.kt");
+                updatedSources.put("KotlinFileGenerator.kt", Files.readAllBytes(src));
+            }
+            write(in, normalizeSource(Files.readString(src)));
+            if (variant.equals("candidate")) check(sha(in).equals(kpRow.get("candidate_normalized_sha256")), "Kotlin printer normalized source differs");
+            Path cls = auditRoot.resolve("kotlin_printer/" + variant + "/classes"), canon = auditRoot.resolve("kotlin_printer/" + variant + "/canonical");
+            Files.createDirectories(cls); Files.createDirectories(canon);
+            c.run(compiler(bootstrap, cp, parent, output.resolve("tmp"), "org.jetbrains.kotlin:sir-printer", List.of(in), cls, false), auditRoot.resolve("kotlin_printer/" + variant + "/compile.log"));
+            canonical(auditCp, cls, canon, classInventory(cls), auditRoot.resolve("kotlin_printer/" + variant + "/attributes.log"));
+        }
+        List<String> kpBaseEntries = classInventory(auditRoot.resolve("kotlin_printer/baseline/classes"));
+        check(classInventory(auditRoot.resolve("kotlin_printer/candidate/classes")).equals(kpBaseEntries), "Kotlin printer class inventory changed");
+        check(differences(kpBaseEntries, auditRoot.resolve("kotlin_printer/baseline/canonical"), auditRoot.resolve("kotlin_printer/candidate/canonical"))
+                .equals(List.of("org/jetbrains/sir/printer/impl/KotlinBridgePrinter.class")), "Unexpected kotlin printer class delta");
+
+        // 5. Parent baseline identity & reviewed candidate hashes
+        Map<String, Object> classModules = m(repair.get("class_modules")), selectedHashes = m(repair.get("selected_non_debug_sha256"));
+        Set<String> addedSet = Set.copyOf(strings(repair.get("added_classes")));
+        check(classModules.keySet().equals(selectedHashes.keySet()), "km6 class module keys mismatch");
+        List<String> existingSelected = classModules.keySet().stream().filter(name -> !addedSet.contains(name)).sorted().toList();
+        Path parentClasses = auditRoot.resolve("parent-classes"), parentCanon = auditRoot.resolve("parent-canonical");
+        Files.createDirectories(parentClasses); Files.createDirectories(parentCanon);
+        for (String entry : existingSelected) write(safe(parentClasses, entry), entry(parent, entry));
+        canonical(auditCp, parentClasses, parentCanon, existingSelected, auditRoot.resolve("parent-attributes.log"));
+
+        Map<String, byte[]> original = entries(parent), contents = new TreeMap<>(original);
+        for (Map.Entry<String, Object> sel : classModules.entrySet()) {
+            String entry = sel.getKey(), modName = s(sel.getValue());
+            Path unitVariantRoot = switch (modName) {
+                case "org.jetbrains.kotlin:sir-providers" -> auditRoot.resolve("providers/%s");
+                case "org.jetbrains.kotlin:sir-light-classes" -> auditRoot.resolve("lightclasses/%s");
+                case "org.jetbrains.kotlin:sir" -> auditRoot.resolve("sir/%s");
+                case "org.jetbrains.kotlin:sir-printer" -> auditRoot.resolve("kotlin_printer/%s");
+                case "org.jetbrains.kotlin_sir-printer" -> auditRoot.resolve("printer/%s");
+                default -> throw new IllegalArgumentException("Unknown module: " + modName);
+            };
+            Path baseCanon = Path.of(unitVariantRoot.toString().replace("%s", "baseline")).resolve("canonical/" + entry);
+            Path candCanon = Path.of(unitVariantRoot.toString().replace("%s", "candidate")).resolve("canonical/" + entry);
+            Path candCls = Path.of(unitVariantRoot.toString().replace("%s", "candidate")).resolve("classes/" + entry);
+            if (!addedSet.contains(entry)) {
+                check(Files.mismatch(parentCanon.resolve(entry), baseCanon) == -1, "Published baseline differs from km.5 parent: " + entry);
+            }
+            check(sha(candCanon).equals(selectedHashes.get(entry)), "Reviewed km6 candidate hash mismatch: " + entry);
+            contents.put(entry, Files.readAllBytes(candCls));
+        }
+
+        contents.put("META-INF/kotlinmania/inputs.lock.json", Files.readAllBytes(c.p("inputs.lock.json")));
+        contents.put("META-INF/kotlinmania/km6-source-lock.json", Files.readAllBytes(repairPath));
+        Path result = output.resolve(lock.get("artifact") + "-" + lock.get("version") + ".jar");
+        archive(result, contents);
+
+        Map<String, byte[]> rebuilt = entries(result);
+        check(rebuilt.keySet().containsAll(original.keySet()), "Parent archive entry removed");
+        Set<String> added = difference(rebuilt.keySet(), original.keySet());
+        check(added.equals(union(addedSet, Set.of("META-INF/kotlinmania/km6-source-lock.json"))), "Unexpected release additions: " + added);
         List<String> changed = changed(original, rebuilt);
         check(new TreeSet<>(changed).equals(union(new TreeSet<>(existingSelected), Set.of("META-INF/kotlinmania/inputs.lock.json"))), "Unexpected release delta: " + changed);
         closure(output, result, worker, new ArrayList<>(classModules.keySet()));

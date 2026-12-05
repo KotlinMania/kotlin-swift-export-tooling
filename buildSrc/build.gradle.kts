@@ -66,6 +66,39 @@ tasks.register("checkProducer") {
             "km5 printer patch SHA-256 mismatch"
         }
 
+        val km6LockFile = repoRoot.resolve("producer/km6/source-lock.json")
+        require(km6LockFile.isFile) { "Missing producer/km6/source-lock.json" }
+        val km6Lock = JsonSlurper().parse(km6LockFile) as Map<*, *>
+        val km6Providers = km6Lock["providers_sources"] as Map<*, *>
+        for (name in listOf("SirVisibilityCheckerImpl.kt", "StringUtils.kt", "TypeBridging.kt")) {
+            val row = km6Providers[name] as Map<*, *>
+            require(sha256(repoRoot.resolve(row["patch"].toString())) == row["patch_sha256"].toString()) {
+                "km6 patch SHA-256 mismatch for $name"
+            }
+        }
+        val km6Lightclasses = km6Lock["lightclasses_sources"] as Map<*, *>
+        for (name in listOf("TypeRenderer.kt", "SirOperatorFromKtSymbol.kt", "SirProtocolFromKtSymbol.kt")) {
+            val row = km6Lightclasses[name] as Map<*, *>
+            require(sha256(repoRoot.resolve(row["patch"].toString())) == row["patch_sha256"].toString()) {
+                "km6 patch SHA-256 mismatch for $name"
+            }
+        }
+        val km6Sir = km6Lock["sir_sources"] as Map<*, *>
+        val mvRow = km6Sir["MiscValidation.kt"] as Map<*, *>
+        require(sha256(repoRoot.resolve(mvRow["patch"].toString())) == mvRow["patch_sha256"].toString()) {
+            "km6 patch SHA-256 mismatch for MiscValidation.kt"
+        }
+        val km6Printer = km6Lock["printer_sources"] as Map<*, *>
+        val prRow = km6Printer["SirAsSwiftSourcesPrinter.kt"] as Map<*, *>
+        require(sha256(repoRoot.resolve(prRow["patch"].toString())) == prRow["patch_sha256"].toString()) {
+            "km6 patch SHA-256 mismatch for SirAsSwiftSourcesPrinter.kt"
+        }
+        val km6KotlinPrinter = km6Lock["kotlin_printer_sources"] as Map<*, *>
+        val kpRow = km6KotlinPrinter["KotlinFileGenerator.kt"] as Map<*, *>
+        require(sha256(repoRoot.resolve(kpRow["patch"].toString())) == kpRow["patch_sha256"].toString()) {
+            "km6 patch SHA-256 mismatch for KotlinFileGenerator.kt"
+        }
+
         val receiptFile = repoRoot.resolve("build/protocol-spi-defaults-acceptance-01/result.json")
         if (receiptFile.isFile) {
             val receipt = JsonSlurper().parse(receiptFile) as Map<*, *>

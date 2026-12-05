@@ -2,7 +2,20 @@
 
 Version-pinned repairs for Kotlin/Native's direct Swift export pipeline. This is host compiler tooling, not a Kotlin Multiplatform application dependency. Kotlin/Native still produces native KLIBs and ARM64 machine code; Swift compiles and calls the generated bindings directly.
 
-The release coordinate is `io.github.kotlinmania:swift-export-embeddable:2.4.20-km.5`. Release availability is established by the tagged release and independently retrieved Maven artifacts, not by a locally built file. The source branch and earlier diagnostic receipts alone are not publication evidence.
+The release coordinate is `io.github.kotlinmania:swift-export-embeddable:2.4.20-km.6`. Release availability is established by the tagged release and independently retrieved Maven artifacts, not by a locally built file. The source branch and earlier diagnostic receipts alone are not publication evidence.
+
+Version `2.4.20-km.6` builds on `2.4.20-km.5` and adds:
+- clean `SirVisibilityCheckerImpl` unavailability for declarations and classes with recursive generic upper bounds (`<T : Foo<T>>`), preventing `StackOverflowError` crashes in `UpperBoundTypeProjectionRenderer`,
+- clean `SirVisibilityCheckerImpl` unavailability for `kotlin.collections.MutableList`, `MutableSet`, and `MutableMap`, preventing `Global 'ktypew:kotlin.collections.Mutable*' already exists` LLVM linker collisions against Kotlin/Native's Foundation collection converters during static linking,
+- complete `SirVisibilityCheckerImpl` unbound generic input-type checks across constructors, SAM constructors (`KaSamConstructorSymbol`), exposed property setters/functional properties (`KaPropertySymbol`), unwrapped `KaTypeParameterType` upper bounds, `KaFunctionType` return types, and `SirProtocolFromKtSymbol.samConverter` availability gating,
+- cycle-guarded active type parameter tracking in `UpperBoundTypeParameterTypeRenderer` and `UpperBoundTypeProjectionRenderer`,
+- explicit `_ = _set(...)` result discarding in `SirSubscriptTrampoline.setter` when the underlying `operator fun set` returns a non-`Void` value (such as `ArrayDeque.set` / `ArrayList.set`) so generated Swift subscript setters compile with zero unused-result errors under `-Werror`,
+- POSIX/Darwin macro identifier escaping (such as `errno`, `stdin`, `stdout`, `stderr`) in C bridge headers (`StringUtils.kt`),
+- Swift metatype keyword sanitization (`Type` -> `Type_`, `Protocol` -> `Protocol_`) in `String.swiftIdentifier` (`MiscValidation.kt`),
+- non-null `.code` conversion inside `OptionalChar` after `AsOptionalWrapper` null-checking (`TypeBridging.kt`) so generated `Char?` bridges compile with zero `UNNECESSARY_SAFE_CALL` warnings under `-Werror`,
+- `REDUNDANT_CALL_OF_CONVERSION_METHOD` file-level suppression alongside deprecation suppressions in `KotlinBridgePrinter` (`KotlinFileGenerator.kt`) so `KotlinStdlib` bridges (`Byte.toByte()`, etc.) compile cleanly under `-Werror`,
+- external argument label disambiguation (`utf16CodeUnit`) in `SirAsSwiftSourcesPrinter.kt` when sibling non-override functions collapse `Swift.Unicode.UTF16.CodeUnit` (`Char`) and `Swift.UInt16` (`UShort`), and
+- empty-body emission instead of unreachable `fatalError()` for callables taking an uninhabited `Swift.Never` parameter when no bridge body is emitted (`SirAsSwiftSourcesPrinter.kt`) (`producer/km6/`).
 
 Version `2.4.20-km.5` builds on `2.4.20-km.4` and adds:
 - protocol SPI default witness exclusion, empty `Swift.Never` abstract setter bodies, and deprecated reverse bridge call suppression (`producer/protocol-spi-defaults/`),
@@ -27,7 +40,7 @@ Use the published version only on the exporter tool configuration. Keep KGP, Nat
 configurations.configureEach {
     if (name == "swiftExportClasspath") {
         dependencies.add(project.dependencies.create(
-            "io.github.kotlinmania:swift-export-embeddable:2.4.20-km.5"
+            "io.github.kotlinmania:swift-export-embeddable:2.4.20-km.6"
         ))
     }
 }
@@ -71,12 +84,12 @@ The exporter alone is insufficient: the matching Native SDK needs the reviewed r
 ```sh
 mkdir -p build/native-sdk
 tools/producer prepare-native-sdk \
-  --helper build/distribution-a/swift-export-embeddable-2.4.20-km.5-native-sdk-helper.zip \
+  --helper build/distribution-a/swift-export-embeddable-2.4.20-km.6-native-sdk-helper.zip \
   --source "$OFFICIAL_KOTLIN_NATIVE_2_4_20_HOME" \
-  --destination "$PWD/build/native-sdk/kotlin-native-2.4.20-km.5" \
+  --destination "$PWD/build/native-sdk/kotlin-native-2.4.20-km.6" \
   --receipt "$PWD/build/native-sdk/input-audit.json"
 ./gradlew embedSwiftExportForXcode \
-  -Pkotlin.native.home="$PWD/build/native-sdk/kotlin-native-2.4.20-km.5"
+  -Pkotlin.native.home="$PWD/build/native-sdk/kotlin-native-2.4.20-km.6"
 ```
 
 Keep Native automatic dependency caches outside that SDK copy. The compiler's
@@ -106,8 +119,8 @@ Corrected header SHA256: `99186d1dd029a8ba5b66dae390a3aec0d6d0e5293eff641d85daab
 ```sh
 tools/producer build --output build/reproduction-a --cache build/inputs
 tools/producer build --output build/reproduction-b --cache build/inputs
-cmp build/reproduction-a/swift-export-embeddable-2.4.20-km.5.jar \
-    build/reproduction-b/swift-export-embeddable-2.4.20-km.5.jar
+cmp build/reproduction-a/swift-export-embeddable-2.4.20-km.6.jar \
+    build/reproduction-b/swift-export-embeddable-2.4.20-km.6.jar
 tools/producer distribution --build build/reproduction-a --output build/distribution-a
 tools/producer distribution --build build/reproduction-b --output build/distribution-b
 tools/producer check-distribution --distribution build/distribution-a --comparison build/distribution-b

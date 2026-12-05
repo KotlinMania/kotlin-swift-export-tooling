@@ -1,13 +1,13 @@
 {
   "files": {
-    "swift-export-embeddable-2.4.20-km.5-javadoc.jar": "eb61836c148182257f92e90a7fb6262c3dbb0db91366419898f8ec5d9dfaaa36",
-    "swift-export-embeddable-2.4.20-km.5-native-sdk-helper.zip": "b91b9dff70e3abfc21780e9e1f1d4d1515c481fa8dc1717e43be669be16d2bb3",
-    "swift-export-embeddable-2.4.20-km.5-sbom.json": "4f585d11238717f07c6e9a6f70379ab33e485f3d4e3d9669c2afdd27ca12685b",
-    "swift-export-embeddable-2.4.20-km.5-sources.jar": "fe71d7390017d5f7026d664cd1b9151d25f32ccde28690af09f8d7c7bdfdc09e",
-    "swift-export-embeddable-2.4.20-km.5.jar": "09e12dc461b46ddebd0b5ff141f4d4a10a0e9e549c23d940a68700d6bf844dc2",
-    "swift-export-embeddable-2.4.20-km.5.pom": "776346f69ecedc0f5c22a625e753a465ec9d2db7a80fed60fbe380ba1dd0c8d9"
+    "swift-export-embeddable-2.4.20-km.6-javadoc.jar": "783b83152e34f7b4749a8f3a9ad761a52f9e078b13ef2923740b6ccb3a57a538",
+    "swift-export-embeddable-2.4.20-km.6-native-sdk-helper.zip": "b14ba9e7e2ec05dedf366b9b2014e9ebf745eed5e8c9ea0785b8a00b2f6b0277",
+    "swift-export-embeddable-2.4.20-km.6-sbom.json": "5019286adf4a2be95d9742a217bd82386b903e2b81b4562882b4b2e39b02be36",
+    "swift-export-embeddable-2.4.20-km.6-sources.jar": "7452119fb410cad08624fdaaf9dcd2482cfa4d3cdb0275559e7a46f60552d55b",
+    "swift-export-embeddable-2.4.20-km.6.jar": "bd29ff45ab80a4dcc11eb3760d9e0e1349d24a6901615b310fb78dfb5ebe3a31",
+    "swift-export-embeddable-2.4.20-km.6.pom": "9312124158082f7fa588cbef6c8c8327ed631cdd959eef7ed91a03263dbe1fd4"
   },
-  "main_component_sha256": "09e12dc461b46ddebd0b5ff141f4d4a10a0e9e549c23d940a68700d6bf844dc2",
+  "main_component_sha256": "bd29ff45ab80a4dcc11eb3760d9e0e1349d24a6901615b310fb78dfb5ebe3a31",
   "native_header_sha256": "99186d1dd029a8ba5b66dae390a3aec0d6d0e5293eff641d85daab5e212723c3",
   "native_sdk_binaries_included": false,
   "rust_sources_included": false

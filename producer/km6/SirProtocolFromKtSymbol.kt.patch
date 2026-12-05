@@ -1,0 +1,10 @@
+--- a/SirProtocolFromKtSymbol.kt
++++ b/SirProtocolFromKtSymbol.kt
+@@ -127,6 +127,7 @@
+ 
+     internal val samConverter: SirDeclaration? by lazyWithSessions {
+         ktSymbol.samConstructor?.let {
++            if (it.sirAvailability() !is SirAvailability.Available) return@let null
+             SirRelocatedFunction(SirFunctionFromKtSymbol(it, sirSession)).also {
+                 it.parent = this@SirProtocolFromKtSymbol.parent
+                 it.name = this@SirProtocolFromKtSymbol.name.let { name ->

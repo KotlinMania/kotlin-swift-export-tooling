@@ -1,0 +1,97 @@
+--- a/SirAsSwiftSourcesPrinter.kt
++++ b/SirAsSwiftSourcesPrinter.kt
+@@ -307,7 +307,7 @@
+             }
+         } else {
+             print("(")
+-            collectParameters().print()
++            printCallParameters(collectDisambiguatedParameters())
+             print(")")
+         }
+         printEffects()
+@@ -315,7 +315,11 @@
+         if (currentContext.declaration !is SirProtocol) {
+             println(" {")
+             withIndent {
+-                body.print()
++                if (body == null && collectParameters().any { it.type == SirType.never }) {
++                    // Uninhabited Swift.Never parameter makes the body unreachable; an empty body avoids Swift -Werror diagnostics.
++                } else {
++                    body.print()
++                }
+             }
+             println("}")
+         } else {
+@@ -647,8 +651,72 @@
+                 "${protocol.swiftFqName}${typeArguments}"
+             } ?: "Any"
+             else -> this.swiftRender(SirTypeVariance.INVARIANT)
++        }
++
++    private fun SirType.utf16CanonicalKey(): String =
++        swiftRender(SirTypeVariance.CONTRAVARIANT).replace("Swift.Unicode.UTF16.CodeUnit", "Swift.UInt16")
++
++    private fun utf16CollisionSignature(params: List<SirParameter>): List<Pair<String, String>> =
++        params.map { (it.argumentName ?: "_") to it.type.utf16CanonicalKey() }
++
++    private fun SirCallable.collectDisambiguatedParameters(): List<Pair<SirParameter, Boolean>> {
++        val params = collectParameters()
++        if (this !is SirFunction || isOverride || currentContext.declaration is SirProtocol) {
++            return params.map { it to false }
++        }
++        val renderedTypes = params.map { it.type.swiftRender(SirTypeVariance.CONTRAVARIANT) }
++        if (renderedTypes.none { it.contains("Swift.Unicode.UTF16.CodeUnit") }) {
++            return params.map { it to false }
++        }
++        val mySig = utf16CollisionSignature(params)
++        val container = currentContext.declaration as? SirDeclarationContainer
++        val siblings = if (container != null) container.declarations else emptyList()
++        var hasCollidingSibling = false
++        for (candidate in siblings) {
++            if (candidate === this || candidate !is SirFunction || candidate.isOverride) continue
++            if (candidate.callableKind != this.callableKind || candidate.name != this.name) continue
++            val candidateParams = candidate.collectParameters()
++            if (utf16CollisionSignature(candidateParams) == mySig &&
++                candidateParams.map { it.type.swiftRender(SirTypeVariance.CONTRAVARIANT) } != renderedTypes
++            ) {
++                hasCollidingSibling = true
++                break
++            }
+         }
++        if (!hasCollidingSibling) {
++            return params.map { it to false }
++        }
++        return params.zip(renderedTypes) { param, rendered ->
++            param to rendered.contains("Swift.Unicode.UTF16.CodeUnit")
++        }
++    }
+ 
++    private fun printCallParameters(params: List<Pair<SirParameter, Boolean>>) {
++        if (params.isEmpty()) return
++        println()
++        withIndent {
++            params.forEachIndexed { index, pair ->
++                val sirParameter = pair.first
++                val disambiguateUtf16 = pair.second
++                print(sirParameter.swiftRenderDisambiguated(disambiguateUtf16))
++                if (index != params.lastIndex) {
++                    println(",")
++                } else {
++                    println()
++                }
++            }
++        }
++    }
++
++    private fun SirParameter.swiftRenderDisambiguated(disambiguateUtf16: Boolean): String {
++        if (!disambiguateUtf16) return swiftRender
++        val label = argumentName?.let { "${it}Utf16CodeUnit".swiftIdentifier } ?: "utf16CodeUnit"
++        val internalName = (parameterName ?: argumentName ?: "arg").swiftIdentifier
++        return label + " " + internalName + ": " +
++            type.swiftRender((SirTypeVariance.CONTRAVARIANT)) +
++            if (isVariadic) "..." else ""
++    }
++
+     private val SirParameter.swiftRender: String
+         get() = (argumentName?.swiftIdentifier ?: "_") +
+                 (parameterName?.swiftIdentifier?.let { " $it" } ?: "") + ": " +

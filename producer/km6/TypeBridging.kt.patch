@@ -1,0 +1,11 @@
+--- a/TypeBridging.kt
++++ b/TypeBridging.kt
+@@ -710,7 +710,7 @@
+         override val inKotlinSources = object : ValueConversion by super.inKotlinSources {
+             context(session: SirSession)
+             override fun kotlinToSwift(typeNamer: SirTypeNamer, valueExpression: String): String =
+-                super@OptionalChar.inKotlinSources.kotlinToSwift(typeNamer, "${valueExpression}?.code")
++                super@OptionalChar.inKotlinSources.kotlinToSwift(typeNamer, "${valueExpression}.code")
+         }
+     }
+ 

@@ -1,0 +1,11 @@
+--- a/KotlinFileGenerator.kt
++++ b/KotlinFileGenerator.kt
+@@ -14,7 +14,7 @@
+     private val imports = mutableSetOf<String>()
+     private val functions = mutableSetOf<List<String>>()
+     private val fileLevelAnnotations = mutableSetOf<String>(
+-        """kotlin.Suppress("DEPRECATION_ERROR", "DEPRECATION")""",
++        """kotlin.Suppress("DEPRECATION_ERROR", "DEPRECATION", "REDUNDANT_CALL_OF_CONVERSION_METHOD")""",
+     )
+     private val fileLevelOptIns = mutableSetOf<String>()
+ 

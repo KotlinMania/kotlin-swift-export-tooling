@@ -1,0 +1,287 @@
+--- a/SirVisibilityCheckerImpl.kt
++++ b/SirVisibilityCheckerImpl.kt
+@@ -74,9 +74,21 @@
+         if (deprecatedAnnotation?.level == DeprecationLevel.ERROR && (ktSymbol.containingDeclaration as? KaNamedClassSymbol)?.classKind == KaClassKind.INTERFACE) {
+             return@withSessions SirAvailability.Unavailable("Protocol members with DeprecationLevel.ERROR are unsupported")
+         }
+-        if (ktSymbol is KaNamedFunctionSymbol && hasUnsupportedInputTypeParameters(ktSymbol)) {
++        val declarationTypeParameters = when (ktSymbol) {
++            is KaNamedFunctionSymbol -> ktSymbol.typeParameters
++            is KaPropertySymbol -> ktSymbol.typeParameters
++            is KaTypeAliasSymbol -> ktSymbol.typeParameters
++            else -> emptyList()
++        }
++        if (hasRecursiveTypeParameterBounds(declarationTypeParameters)) {
++            return@withSessions SirAvailability.Unavailable("Declarations with recursive generic upper bounds are not supported yet")
++        }
++        if (ktSymbol is KaFunctionSymbol && hasUnsupportedInputTypeParameters(ktSymbol)) {
+             return@withSessions SirAvailability.Unavailable("Callables with parameters unbound generic types are not supported yet")
+         }
++        if (ktSymbol is KaPropertySymbol && hasUnsupportedPropertyTypeParameters(ktSymbol)) {
++            return@withSessions SirAvailability.Unavailable("Properties with unbound generic types are not supported yet")
++        }
+         if (containsHidesFromObjCAnnotation(ktSymbol)) {
+             return@withSessions SirAvailability.Unavailable("Declaration is @HiddenFromObjC")
+         }
+@@ -98,6 +110,7 @@
+                     SirVisibility.PUBLIC
+                 }
+             }
++            is KaSamConstructorSymbol -> SirVisibility.PUBLIC
+             is KaNamedFunctionSymbol -> {
+                 if (!ktSymbol.isExported()) {
+                     return@withSessions SirAvailability.Hidden("Function declaration kind isn't supported yet")
+@@ -163,11 +176,17 @@
+         if (typeParameters.any { it.upperBounds.size > 1 }) {
+             return@withSessions SirAvailability.Unavailable("Classes with multiple generic upper bounds are not supported yet")
+         }
++        if (hasRecursiveTypeParameterBounds(typeParameters)) {
++            return@withSessions SirAvailability.Unavailable("Classes with recursive generic upper bounds are not supported yet")
++        }
+ 
+         // Any is exported as a KotlinBase class.
+         if (classId == KaStandardTypeClassIds.ANY) {
+             return@withSessions SirAvailability.Unavailable("ClassId = Any")
+         }
++        if (classId in UNSUPPORTED_MUTABLE_COLLECTION_CLASS_IDS) {
++            return@withSessions SirAvailability.Unavailable("Mutable stdlib collection interfaces collide with Kotlin/Native ObjCExport collection converters")
++        }
+         if (classKind == KaClassKind.ANNOTATION_CLASS || classKind == KaClassKind.ANONYMOUS_OBJECT) {
+             return@withSessions SirAvailability.Unavailable("Annotation or Anonymous")
+         }
+@@ -236,44 +255,208 @@
+ 
+ private val SUPPORTED_SYMBOL_ORIGINS = setOf(KaSymbolOrigin.SOURCE, KaSymbolOrigin.LIBRARY)
+ 
++private val UNSUPPORTED_MUTABLE_COLLECTION_CLASS_IDS = setOf(
++    ClassId.topLevel(FqName("kotlin.collections.MutableList")),
++    ClassId.topLevel(FqName("kotlin.collections.MutableSet")),
++    ClassId.topLevel(FqName("kotlin.collections.MutableMap")),
++)
++
++@OptIn(KaExperimentalApi::class)
+ context(ka: KaSession, sirSession: SirSession)
+-private fun hasUnsupportedInputTypeParameters(ktSymbol: KaFunctionSymbol): Boolean =
+-    ktSymbol.allParameters.map { it.returnType }.any {
+-        hasUnboundInputTypeParameters(it, false)
+-    } || hasUnboundInputTypeParameters(ktSymbol.returnType, true)
++private fun hasUnsupportedInputTypeParameters(ktSymbol: KaFunctionSymbol): Boolean {
++    for (param in ktSymbol.allParameters) {
++        if (hasUnboundInputTypeParameters(param.returnType, false)) {
++            return true
++        }
++    }
++    return hasUnboundInputTypeParameters(ktSymbol.returnType, true)
++}
+ 
+ @OptIn(KaExperimentalApi::class)
+ context(ka: KaSession, sirSession: SirSession)
++private fun hasUnsupportedPropertyTypeParameters(ktSymbol: KaPropertySymbol): Boolean {
++    val receiverType = ktSymbol.receiverParameter?.returnType
++    if (receiverType != null && hasUnboundInputTypeParameters(receiverType, false)) {
++        return true
++    }
++    for (contextParam in ktSymbol.contextParameters) {
++        if (hasUnboundInputTypeParameters(contextParam.returnType, false)) {
++            return true
++        }
++    }
++    val hasExposedSetter = !ktSymbol.isVal && (ktSymbol.setter?.visibility?.isExposedToSwift ?: true)
++    return hasUnboundInputTypeParameters(ktSymbol.returnType, !hasExposedSetter)
++}
++
++@OptIn(KaExperimentalApi::class)
++context(ka: KaSession, sirSession: SirSession)
+ private fun hasUnboundInputTypeParameters(
+     type: KaType,
+     isReturnType: Boolean
+-): Boolean = (type.fullyExpandedType as? KaClassType)?.let { classType ->
+-    if (sirSession.isTypeSupported(classType)) return@let false
+-    if (classType.classId in SirTypeProviderImpl.FLOW_CLASS_IDS) return@let false
+-    if (classType is KaFunctionType) {
+-        return@let buildList {
+-            addAll(classType.contextReceivers.map { it.type })
+-            classType.receiverType?.let(::add)
+-            addAll(classType.parameterTypes)
+-        }.any {
+-            hasUnboundInputTypeParameters(it, false)
+-        } || hasUnboundInputTypeParameters(classType.returnType, isReturnType)
+-    } else if (isReturnType) {
+-        return@let false
+-    }
+-    val typeParamUpperBounds = classType.symbol.typeParameters.map { typeParam ->
+-        val upperBounds = typeParam.upperBounds
+-        if (upperBounds.isEmpty()) return@map ka.builtinTypes.nullableAny // no upperbound indicates Any?
+-        upperBounds.singleOrNull() // null indicates multiple bounds
++): Boolean = hasUnboundInputTypeParameters(type, isReturnType, mutableSetOf())
++
++@OptIn(KaExperimentalApi::class)
++context(ka: KaSession, sirSession: SirSession)
++private fun hasUnboundInputTypeParameters(
++    type: KaType,
++    isReturnType: Boolean,
++    visiting: MutableSet<KaTypeParameterSymbol>,
++): Boolean {
++    return when (val expanded = type.fullyExpandedType) {
++        is KaTypeParameterType -> {
++            val symbol = expanded.symbol
++            if (!visiting.add(symbol)) return false
++            try {
++                for (upperBound in symbol.upperBounds) {
++                    if (hasUnboundInputTypeParameters(upperBound, isReturnType, visiting)) {
++                        return true
++                    }
++                }
++                false
++            } finally {
++                visiting.remove(symbol)
++            }
++        }
++        is KaClassType -> {
++            if (sirSession.isTypeSupported(expanded)) return false
++            if (expanded.classId in SirTypeProviderImpl.FLOW_CLASS_IDS) return false
++            if (expanded is KaFunctionType) {
++                for (contextReceiver in expanded.contextReceivers) {
++                    if (hasUnboundInputTypeParameters(contextReceiver.type, false, visiting)) {
++                        return true
++                    }
++                }
++                val receiverType = expanded.receiverType
++                if (receiverType != null && hasUnboundInputTypeParameters(receiverType, false, visiting)) {
++                    return true
++                }
++                for (parameterType in expanded.parameterTypes) {
++                    if (hasUnboundInputTypeParameters(parameterType, false, visiting)) {
++                        return true
++                    }
++                }
++                return hasUnboundInputTypeParameters(expanded.returnType, false, visiting)
++            } else if (isReturnType) {
++                return false
++            }
++            val typeParameters = expanded.symbol.typeParameters
++            val typeArguments = expanded.typeArguments
++            if (typeParameters.isEmpty() || typeParameters.size != typeArguments.size) return false
++            for (i in typeArguments.indices) {
++                val argumentType = typeArguments[i].type ?: continue // .type == null indicates star projection
++                val upperBounds = typeParameters[i].upperBounds
++                val bound = if (upperBounds.isEmpty()) ka.builtinTypes.nullableAny else upperBounds.singleOrNull()
++                if (argumentType != bound) {
++                    return true
++                }
++            }
++            false
++        }
++        is KaFlexibleType -> {
++            hasUnboundInputTypeParameters(expanded.lowerBound, isReturnType, visiting) ||
++                hasUnboundInputTypeParameters(expanded.upperBound, isReturnType, visiting)
++        }
++        is KaDefinitelyNotNullType -> hasUnboundInputTypeParameters(expanded.original, isReturnType, visiting)
++        is KaIntersectionType -> {
++            for (conjunct in expanded.conjuncts) {
++                if (hasUnboundInputTypeParameters(conjunct, isReturnType, visiting)) {
++                    return true
++                }
++            }
++            false
++        }
++        else -> false
+     }
+-    if (typeParamUpperBounds.isEmpty()) return@let false
+-    classType.typeArguments.zipIfSizesAreEqual(typeParamUpperBounds)?.any { [argument, bound] ->
+-        argument.type?.let { it != bound } ?: false // .type == null indicates star projection
+-    } ?: false
+-} ?: false
++}
+ 
+ @OptIn(KaExperimentalApi::class)
+ private val KaFunctionSymbol.allParameters get() = valueParameters + listOfNotNull(receiverParameter, receiverParameter) + contextParameters
+ 
+ context(ka: KaSession)
+ private fun isClone(symbol: KaNamedFunctionSymbol): Boolean = with(ka) { isClone(symbol) }
++
++
++context(ka: KaSession)
++@OptIn(KaExperimentalApi::class)
++private fun hasRecursiveTypeParameterBounds(typeParameters: List<KaTypeParameterSymbol>): Boolean {
++    if (typeParameters.isEmpty()) return false
++    val visiting = mutableSetOf<KaTypeParameterSymbol>()
++    val visited = mutableSetOf<KaTypeParameterSymbol>()
++    for (typeParameter in typeParameters) {
++        if (typeParameter.hasRecursiveUpperBounds(visiting, visited)) {
++            return true
++        }
++    }
++    return false
++}
++
++context(ka: KaSession)
++@OptIn(KaExperimentalApi::class)
++private fun KaTypeParameterSymbol.hasRecursiveUpperBounds(
++    visiting: MutableSet<KaTypeParameterSymbol>,
++    visited: MutableSet<KaTypeParameterSymbol>,
++): Boolean {
++    if (this in visited) return false
++    if (!visiting.add(this)) return true
++    try {
++        for (upperBound in upperBounds) {
++            if (upperBound.reachesTypeParameterCycle(visiting, visited)) {
++                return true
++            }
++        }
++        visited.add(this)
++        return false
++    } finally {
++        visiting.remove(this)
++    }
++}
++
++context(ka: KaSession)
++@OptIn(KaExperimentalApi::class)
++private fun KaType.reachesTypeParameterCycle(
++    visiting: MutableSet<KaTypeParameterSymbol>,
++    visited: MutableSet<KaTypeParameterSymbol>,
++): Boolean {
++    val expanded = fullyExpandedType
++    return when (expanded) {
++        is KaTypeParameterType -> expanded.symbol.hasRecursiveUpperBounds(visiting, visited)
++        is KaClassType -> {
++            if (expanded is KaFunctionType) {
++                for (contextReceiver in expanded.contextReceivers) {
++                    if (contextReceiver.type.reachesTypeParameterCycle(visiting, visited)) return true
++                }
++                val receiverType = expanded.receiverType
++                if (receiverType != null && receiverType.reachesTypeParameterCycle(visiting, visited)) {
++                    return true
++                }
++                for (parameterType in expanded.parameterTypes) {
++                    if (parameterType.reachesTypeParameterCycle(visiting, visited)) return true
++                }
++                if (expanded.returnType.reachesTypeParameterCycle(visiting, visited)) {
++                    return true
++                }
++            }
++            for (qualifier in expanded.qualifiers) {
++                for (typeArgument in qualifier.typeArguments) {
++                    val argumentType = typeArgument.type
++                    if (argumentType != null && argumentType.reachesTypeParameterCycle(visiting, visited)) {
++                        return true
++                    }
++                }
++            }
++            false
++        }
++        is KaFlexibleType -> {
++            expanded.lowerBound.reachesTypeParameterCycle(visiting, visited) ||
++                expanded.upperBound.reachesTypeParameterCycle(visiting, visited)
++        }
++        is KaDefinitelyNotNullType -> expanded.original.reachesTypeParameterCycle(visiting, visited)
++        is KaIntersectionType -> {
++            for (conjunct in expanded.conjuncts) {
++                if (conjunct.reachesTypeParameterCycle(visiting, visited)) return true
++            }
++            false
++        }
++        else -> false
++    }
++}

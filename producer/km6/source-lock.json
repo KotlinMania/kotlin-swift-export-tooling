@@ -1,0 +1,148 @@
+{
+  "version": "2.4.20-km.6",
+  "upstream_revision": "890ac1d94fdb80eb85f0eeb5be5e4352df987b2f",
+  "base_component": "swift-export-embeddable-2.4.20-km.5.jar",
+  "base_component_sha256": "09e12dc461b46ddebd0b5ff141f4d4a10a0e9e549c23d940a68700d6bf844dc2",
+  "parent_sources": "swift-export-embeddable-2.4.20-km.5-sources.jar",
+  "parent_sources_sha256": "fe71d7390017d5f7026d664cd1b9151d25f32ccde28690af09f8d7c7bdfdc09e",
+  "providers_sources": {
+    "SirVisibilityCheckerImpl.kt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.kt",
+      "path": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.kt",
+      "sha256": "5725440f60b25821ff4178d2a045bc5df7b8c13dc0db60172a7db903df56b72f",
+      "patch": "producer/km6/SirVisibilityCheckerImpl.kt.patch",
+      "patch_sha256": "9d845a9d8f03ead61acfc7a6c8e97ec91073dc7f033a46e70ee45820db033301",
+      "candidate_source_sha256": "3009100ec4f54bc724a79965b5b8bc5c3c042d2def05736a98fbcd041da03713",
+      "candidate_normalized_sha256": "3009100ec4f54bc724a79965b5b8bc5c3c042d2def05736a98fbcd041da03713"
+    },
+    "StringUtils.kt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtils.kt",
+      "path": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtils.kt",
+      "sha256": "c72516d46eea13bc1c71ae05f037d5945da329d6949635d36bd6f70e16d5b983",
+      "patch": "producer/km6/StringUtils.kt.patch",
+      "patch_sha256": "ba0bd9d3b83acd5bd03e591c4fd52d468006b0d293ce209c9995d32de9c29e46",
+      "candidate_source_sha256": "24b50287e28ebd6879093ff7465b194f514d85efb032c4fee7afc8475191be2c",
+      "candidate_normalized_sha256": "24b50287e28ebd6879093ff7465b194f514d85efb032c4fee7afc8475191be2c"
+    },
+    "SirSession.kt": {
+      "archive_entry": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/SirSession.kt",
+      "sha256": "217aebc0a2afe9ae831bf0160951c64867f6cc72e800a2dca7b1f7e43ec6df31"
+    },
+    "TypeBridging.kt": {
+      "archive_entry": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/TypeBridging.kt",
+      "sha256": "33cb5fb4e14da16b6b0748953e8fc295570539761569765c0abf6653a2ed3563",
+      "patch": "producer/km6/TypeBridging.kt.patch",
+      "patch_sha256": "40a7cbe15cd5d7c891972583da9a7a3cd5b11df73b148fdd9ccaacdedf7352ec",
+      "candidate_source_sha256": "24e5236f6577e3500a0ca7e66b02b2ddd8539864811520d9f560f86a2dcfda63",
+      "candidate_normalized_sha256": "4b886d395de631da05e913e05a50a094942f0bacb1b988e4d3e8d7d05f912a5c"
+    },
+    "Types.kt": {
+      "archive_entry": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/Types.kt",
+      "sha256": "eb3f90b3f1235872b1a5a815ffa152395d152ace1204dbae2e230ffc7d5c9e5d"
+    },
+    "SirCustomTypeTranslatorImpl.kt": {
+      "archive_entry": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/SirCustomTypeTranslatorImpl.kt",
+      "sha256": "bb28c740377368f301837e15cdd7fa71b929ceb0fe17b14b08f0000b9ed07be1"
+    },
+    "AsStringArray.kt": {
+      "archive_entry": "producer/arrays/AsStringArray.kt",
+      "sha256": "b28dd7c1b195b0f61060e64ef7d907c30c738c4d49ee0536f8b13d25461a456a"
+    },
+    "AsStringArrayObjC.kt": {
+      "archive_entry": "producer/arrays/AsStringArrayObjC.kt",
+      "sha256": "2b4736d32c90c20c1d2ef701ea587ad811a87af267f808c2ae5e3ad53dcd2125"
+    },
+    "SirBridgeProviderImpl.kt": {
+      "archive_entry": "native/swift/sir-providers/src/org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/SirBridgeProviderImpl.kt",
+      "sha256": "38321ebd78fd535c7304e4d11362fb968beb93c288030c674db4562d08bf4035"
+    }
+  },
+  "lightclasses_sources": {
+    "TypeRenderer.kt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/utils/TypeRenderer.kt",
+      "path": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/utils/TypeRenderer.kt",
+      "sha256": "31dc646227822ee3c5837dbe8095f7987077a398e75c2efd096d61a3f7738d60",
+      "patch": "producer/km6/TypeRenderer.kt.patch",
+      "patch_sha256": "5bfafa6d096acc7074411468bb1ae75ec799489a07927549535ccd18afb6d589",
+      "candidate_source_sha256": "b867c92d71e53baf7a1ae72e522345c8a708199229fc3631415f2502e1de8755",
+      "candidate_normalized_sha256": "b867c92d71e53baf7a1ae72e522345c8a708199229fc3631415f2502e1de8755"
+    },
+    "SirOperatorFromKtSymbol.kt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirOperatorFromKtSymbol.kt",
+      "path": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirOperatorFromKtSymbol.kt",
+      "sha256": "7bcfe6419168f6d13068f1b03f0de071cfb9cf7ef765abac7b5da1d634653cce",
+      "patch": "producer/km6/SirOperatorFromKtSymbol.kt.patch",
+      "patch_sha256": "19c106b499b25a7fbea89c7259c5a919122eda25c4b4394c0925cb55629edd7a",
+      "candidate_source_sha256": "74fb746d973ecaff0db996d30dda9caf774c653d8442fa7d1f3e854edf459397",
+      "candidate_normalized_sha256": "74fb746d973ecaff0db996d30dda9caf774c653d8442fa7d1f3e854edf459397"
+    },
+    "SirProtocolFromKtSymbol.kt": {
+      "archive_entry": "native/swift/sir-light-classes/src/org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol.kt",
+      "sha256": "2959171f4572411f08b8a2764ef2aa91049191cea668047ba810edef561414b3",
+      "patch": "producer/km6/SirProtocolFromKtSymbol.kt.patch",
+      "patch_sha256": "352d00c66eebaf028c504676154411b7a69d2210508546678825a26c7177b526",
+      "candidate_source_sha256": "9dc10ff7285247ae96b0a631f42bb956981a53768711e9bb0a670fe51c9f3e34",
+      "candidate_normalized_sha256": "9dc10ff7285247ae96b0a631f42bb956981a53768711e9bb0a670fe51c9f3e34"
+    }
+  },
+  "sir_sources": {
+    "MiscValidation.kt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin/890ac1d94fdb80eb85f0eeb5be5e4352df987b2f/native/swift/sir/src/org/jetbrains/kotlin/sir/util/MiscValidation.kt",
+      "path": "native/swift/sir/src/org/jetbrains/kotlin/sir/util/MiscValidation.kt",
+      "sha256": "f0c9bd81d1bc8ef5628e0137dc8b3abb4ec66438ea5ee566927a2edc19f67be8",
+      "patch": "producer/km6/MiscValidation.kt.patch",
+      "patch_sha256": "4e43f3666124a09a9930fedc81f2058c6e4c760d11808c20f82202c831da57ed",
+      "candidate_source_sha256": "4eaaea31737080cb2f7b970e6e009b46f8eaac16679302adb25472525536634f",
+      "candidate_normalized_sha256": "4eaaea31737080cb2f7b970e6e009b46f8eaac16679302adb25472525536634f"
+    }
+  },
+  "printer_sources": {
+    "SirAsSwiftSourcesPrinter.kt": {
+      "archive_entry": "native/swift/sir-printer/src/org/jetbrains/sir/printer/impl/SirAsSwiftSourcesPrinter.kt",
+      "sha256": "de8fcbf3257fc252f0ae55fc0f63fcca88d5176d80dfe15c92c764377de37209",
+      "patch": "producer/km6/SirAsSwiftSourcesPrinter.kt.patch",
+      "patch_sha256": "a344a12870092646fa159d7bb368a76ac8b7ffc1e3fe1cd5bce1ed338c46761a",
+      "candidate_source_sha256": "fbef1af881747a6a11df0d682bd9ad06de2e69a7714d1856b7d3a2790c8e3679",
+      "candidate_normalized_sha256": "a65989a4f578b1c1da477c2c6890236cee1115a01bc615cce5e96eb9439a684d"
+    }
+  },
+  "kotlin_printer_sources": {
+    "KotlinFileGenerator.kt": {
+      "archive_entry": "native/swift/sir-printer/src/org/jetbrains/sir/printer/impl/KotlinFileGenerator.kt",
+      "sha256": "1c08f8e082c1146ebfe7f3248b927c35bf18b168282dd6ad3e5e1a49aa588b52",
+      "patch": "producer/km6/KotlinFileGenerator.kt.patch",
+      "patch_sha256": "34beff87377c3e421507410f308539fb660695db9758bb00df7906d89f7cfd40",
+      "candidate_source_sha256": "2e59bc18ed1a9b330c1b6bd2ec5a0993ce2c061b8f38b268a97e1cf0e4a8825d",
+      "candidate_normalized_sha256": "2e59bc18ed1a9b330c1b6bd2ec5a0993ce2c061b8f38b268a97e1cf0e4a8825d"
+    }
+  },
+  "added_classes": [],
+  "class_modules": {
+    "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/Bridge$OptionalChar$inKotlinSources$1.class": "org.jetbrains.kotlin:sir-providers",
+    "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtilsKt.class": "org.jetbrains.kotlin:sir-providers",
+    "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.class": "org.jetbrains.kotlin:sir-providers",
+    "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImplKt.class": "org.jetbrains.kotlin:sir-providers",
+    "org/jetbrains/kotlin/sir/util/MiscValidationKt.class": "org.jetbrains.kotlin:sir",
+    "org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol$special$$inlined$lazyWithSessions$5.class": "org.jetbrains.kotlin:sir-light-classes",
+    "org/jetbrains/sir/lightclasses/nodes/SirSubscriptTrampoline.class": "org.jetbrains.kotlin:sir-light-classes",
+    "org/jetbrains/sir/lightclasses/utils/TypeRendererKt.class": "org.jetbrains.kotlin:sir-light-classes",
+    "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeParameterTypeRenderer.class": "org.jetbrains.kotlin:sir-light-classes",
+    "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeProjectionRenderer.class": "org.jetbrains.kotlin:sir-light-classes",
+    "org/jetbrains/sir/printer/impl/KotlinBridgePrinter.class": "org.jetbrains.kotlin:sir-printer",
+    "org/jetbrains/sir/printer/impl/SirAsSwiftSourcesPrinter.class": "org.jetbrains.kotlin_sir-printer"
+  },
+  "selected_non_debug_sha256": {
+    "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/Bridge$OptionalChar$inKotlinSources$1.class": "80c403152678ad2105ffb404e58f41d942b89e7dde3af2288df9d7beda71f130",
+    "org/jetbrains/kotlin/sir/providers/impl/BridgeProvider/StringUtilsKt.class": "48e817ce3573447dd655013819b71e2e0fd8b6efc78e303ad6e25aaa13e7fd1e",
+    "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImpl.class": "d54aa382b86022d7776da91f8716f16855c3a8cf500a1e00c10e0c6b5271f4b3",
+    "org/jetbrains/kotlin/sir/providers/impl/SirVisibilityCheckerImplKt.class": "7cd49acc26c1e2f7c45ea5e9936c7023863df63346c862641246992a80d166b3",
+    "org/jetbrains/kotlin/sir/util/MiscValidationKt.class": "8508c1a633f9b59a15cd02bb8b126be6a0081ddfc10f3ba35f7664945b077021",
+    "org/jetbrains/sir/lightclasses/nodes/SirProtocolFromKtSymbol$special$$inlined$lazyWithSessions$5.class": "ddadab49c4266ced2996b6a5fc2dfb0ecb90dc9aa9ac2386cc5641d5d5791f8e",
+    "org/jetbrains/sir/lightclasses/nodes/SirSubscriptTrampoline.class": "56ccb32b8e5db7bb8d24f8f837d5c21c31e8153d5982d54bc03636eff73a2716",
+    "org/jetbrains/sir/lightclasses/utils/TypeRendererKt.class": "3fe1adb5d1ace14146073e47bd2d5d9a7d72eb4c91f5464c1332ca360c2a524c",
+    "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeParameterTypeRenderer.class": "3252d3365f7f474a7e925365c60e0fcafbf65995804fc0122a48b1b012800a38",
+    "org/jetbrains/sir/lightclasses/utils/UpperBoundTypeProjectionRenderer.class": "15ce156d097f81f0ce6abb771f7aaf7290d2de6b02bfa0a7631ead9f9c0df2e4",
+    "org/jetbrains/sir/printer/impl/KotlinBridgePrinter.class": "303475bdaf10fea3a3f1c4698f6e84b5576304fd45552bb14c55b32171ba2195",
+    "org/jetbrains/sir/printer/impl/SirAsSwiftSourcesPrinter.class": "24c4ee3dfe2df6ba3ecacb308ba886a5ad37fa2b66dd7e0b22ed59e40d6abd1e"
+  }
+}
